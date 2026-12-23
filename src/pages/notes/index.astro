@@ -170,13 +170,11 @@ function pageUrl(next?: string) {
 					</h2>
 					<p class="empty-box__text">
 						{activeFormat
-							? "Try clearing the filter or publish a new note in EmDash."
-							: "Publish your first note in the EmDash admin panel."}
+							? "Try clearing the filter to see all notes."
+							: "Notes, TILs, and lab logs will appear here soon."}
 					</p>
-					{activeFormat ? (
+					{activeFormat && (
 						<a href="/notes" class="px-btn px-btn--sm">All notes</a>
-					) : (
-						<a href="/_emdash/admin" class="px-btn px-btn--sm">Open Admin →</a>
 					)}
 				</div>
 			) : (

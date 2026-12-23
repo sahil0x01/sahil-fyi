@@ -90,7 +90,6 @@ const pageCtx = createPublicPageContext({
 	siteName: displaySiteName,
 });
 
-const isLoggedIn = !!Astro.locals.user;
 const currentPath = Astro.url.pathname.replace(/\/$/, "") || "/";
 
 function isNavCurrent(url: string): "page" | "true" | undefined {
@@ -259,14 +258,6 @@ const year = new Date().getFullYear();
 						<span class="theme-toggle__dot" aria-hidden="true"></span>
 						<span class="theme-toggle__label" data-theme-label>Auto</span>
 					</button>
-
-					{
-						isLoggedIn && (
-							<a href="/_emdash/admin" class="px-btn px-btn--sm">
-								Admin
-							</a>
-						)
-					}
 				</div>
 			</div>
 		</header>
