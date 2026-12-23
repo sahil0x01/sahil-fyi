@@ -1,0 +1,252 @@
+---
+import {
+	decodeSlug,
+	getEmDashCollection,
+	getTaxonomyTermsWithCacheHint,
+} from "emdash";
+import Base from "../../layouts/Base.astro";
+import { formatDate } from "../../utils/locale";
+import { getReadingTime } from "../../utils/reading-time";
+import { sortSeriesPosts } from "../../utils/series";
+
+const slug = decodeSlug(Astro.params.slug);
+const termsResult = await getTaxonomyTermsWithCacheHint("series", {
+	includeCounts: false,
+}).catch(() => ({ data: [], cacheHint: undefined }));
+
+const term = slug ? termsResult.data.find((t) => t.slug === slug) : null;
+if (!term) {
+	return Astro.rewrite("/404");
+}
+
+const postsRes = await getEmDashCollection("posts", {
+	where: { series: term.slug },
+	limit: 100,
+});
+
+if (Astro.cache?.enabled) {
+	if (termsResult.cacheHint) Astro.cache.set(termsResult.cacheHint);
+	Astro.cache.set(postsRes.cacheHint);
+}
+
+const orderedPosts = sortSeriesPosts(postsRes.entries);
+const totalMins = orderedPosts.reduce(
+	(sum, p) => sum + getReadingTime(p.data.content),
+	0,
+);
+
+const origin = Astro.url.origin;
+const seriesJsonLd = {
+	"@type": "ItemList",
+	name: term.label,
+	description: term.description || `Multi-part reading series: ${term.label}`,
+	url: `${origin}/series/${term.slug}`,
+	numberOfItems: orderedPosts.length,
+	itemListElement: orderedPosts.map((p, idx) => ({
+		"@type": "ListItem",
+		position: idx + 1,
+		name: p.data.title,
+		url: `${origin}/notes/${p.id}`,
+	})),
+};
+---
+
+<Base
+	title={`${term.label} — Series`}
+	description={term.description || `Read the ${term.label} series in order.`}
+	canonical={`${origin}/series/${term.slug}`}
+	jsonLd={seriesJsonLd}
+>
+	<div class="trail-shell">
+		<header class="trail-head">
+			<div class="trail-head__nav">
+				<a href="/series">← All series</a>
+				<span>
+					{orderedPosts.length} {orderedPosts.length === 1 ? "part" : "parts"} ·{" "}
+					{totalMins} min total
+				</span>
+			</div>
+			<h1 class="trail-head__title">{term.label}</h1>
+			{term.description && <p class="trail-head__desc">{term.description}</p>}
+			{
+				orderedPosts.length > 0 && (
+					<div class="trail-head__cta">
+						<a
+							href={`/notes/${orderedPosts[0].id}`}
+							class="px-btn px-btn--sm px-btn--primary"
+						>
+							Start reading (Part 1) →
+						</a>
+					</div>
+				)
+			}
+		</header>
+
+		{
+			orderedPosts.length === 0 ? (
+				<div class="empty-box">
+					<h2 class="empty-box__title">No parts published yet</h2>
+					<p class="empty-box__text">
+						Assign notes to the "{term.label}" series in EmDash Admin.
+					</p>
+				</div>
+			) : (
+				<ol class="trail-list">
+					{orderedPosts.map((post, idx) => {
+						const mins = getReadingTime(post.data.content);
+						const dateStr = post.data.publishedAt
+							? formatDate(post.data.publishedAt, "short")
+							: "Draft";
+						return (
+							<li class="trail-item">
+								<span class="trail-node" aria-hidden="true">
+									{String(idx + 1).padStart(2, "0")}
+								</span>
+								<a href={`/notes/${post.id}`} class="trail-item__link">
+									<div class="trail-item__meta">
+										<span>Part {idx + 1}</span>
+										<span>·</span>
+										<time datetime={post.data.publishedAt?.toISOString()}>
+											{dateStr}
+										</time>
+										<span>·</span>
+										<span>{mins} min</span>
+									</div>
+									<h2 class="trail-item__title">{post.data.title}</h2>
+									{post.data.excerpt && (
+										<p class="trail-item__excerpt">{post.data.excerpt}</p>
+									)}
+								</a>
+							</li>
+						);
+					})}
+				</ol>
+			)
+		}
+	</div>
+</Base>
+
+<style>
+	.trail-shell {
+		max-width: 760px;
+		margin: 0 auto;
+		padding: clamp(2rem, 4.5vw, 3.5rem) clamp(18px, 4vw, 28px) clamp(4rem, 7vw, 6rem);
+	}
+
+	.trail-head {
+		padding-bottom: 24px;
+		margin-bottom: 32px;
+		border-bottom: 1px solid var(--ink);
+	}
+
+	.trail-head__nav {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 12px;
+		margin-bottom: 14px;
+		font-family: var(--mono);
+		font-size: 12px;
+		color: var(--muted);
+	}
+
+	.trail-head__nav a:hover {
+		color: var(--ink);
+	}
+
+	.trail-head__title {
+		margin: 0 0 10px;
+		font-family: var(--serif);
+		font-size: clamp(2.15rem, 4.6vw, 3.1rem);
+		font-weight: 500;
+		letter-spacing: -0.025em;
+		line-height: 1.06;
+	}
+
+	.trail-head__desc {
+		margin: 0 0 18px;
+		font-size: 15.5px;
+		color: var(--muted);
+		line-height: 1.6;
+		max-width: 60ch;
+	}
+
+	/* Ordered Pixel-Rail Roadmap */
+	.trail-list {
+		position: relative;
+		list-style: none;
+		margin: 0;
+		padding: 0 0 0 42px;
+	}
+
+	.trail-list::before {
+		content: "";
+		position: absolute;
+		left: 12px;
+		top: 14px;
+		bottom: 14px;
+		width: 1px;
+		background: var(--hair);
+	}
+
+	.trail-item {
+		position: relative;
+		padding-bottom: 22px;
+		margin-bottom: 22px;
+		border-bottom: 1px solid var(--hair);
+	}
+
+	.trail-item:last-child {
+		border-bottom: 0;
+		margin-bottom: 0;
+		padding-bottom: 0;
+	}
+
+	.trail-node {
+		position: absolute;
+		left: -42px;
+		top: 2px;
+		width: 25px;
+		height: 25px;
+		display: grid;
+		place-items: center;
+		border: 1px solid var(--ink);
+		background: var(--paper);
+		font-family: var(--mono);
+		font-size: 11px;
+		font-weight: 600;
+		color: var(--ink);
+	}
+
+	.trail-item__link {
+		display: block;
+	}
+
+	.trail-item__meta {
+		display: flex;
+		gap: 7px;
+		font-family: var(--mono);
+		font-size: 12px;
+		color: var(--muted);
+		margin-bottom: 4px;
+	}
+
+	.trail-item__title {
+		margin: 0 0 6px;
+		font-size: 19px;
+		font-weight: 620;
+		letter-spacing: -0.025em;
+	}
+
+	.trail-item__link:hover .trail-item__title {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.trail-item__excerpt {
+		margin: 0;
+		font-size: 14.5px;
+		color: var(--muted);
+		line-height: 1.55;
+	}
+</style>

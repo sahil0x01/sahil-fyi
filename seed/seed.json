@@ -1,0 +1,204 @@
+{
+	"$schema": "https://emdashcms.com/seed.schema.json",
+	"version": "1",
+	"meta": {
+		"name": "sahil.fyi",
+		"description": "Sahil's portfolio, glossary, and daily technical notes stream",
+		"author": "Sahil"
+	},
+	"settings": {
+		"title": "Sahil",
+		"tagline": "Building in public, thinking in systems."
+	},
+	"collections": [
+		{
+			"slug": "posts",
+			"label": "Notes",
+			"labelSingular": "Note",
+			"urlPattern": "/notes/{slug}",
+			"supports": ["drafts", "revisions", "preview", "search", "seo"],
+			"commentsEnabled": false,
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"searchable": true
+				},
+				{
+					"slug": "featured_image",
+					"label": "Featured Image",
+					"type": "image"
+				},
+				{
+					"slug": "content",
+					"label": "Content",
+					"type": "portableText",
+					"searchable": true
+				},
+				{
+					"slug": "excerpt",
+					"label": "Excerpt",
+					"type": "text"
+				},
+				{
+					"slug": "series_order",
+					"label": "Series Part # (optional)",
+					"type": "number"
+				}
+			]
+		},
+		{
+			"slug": "glossary",
+			"label": "Glossary",
+			"labelSingular": "Term",
+			"urlPattern": "/glossary#{slug}",
+			"supports": ["drafts", "search"],
+			"fields": [
+				{
+					"slug": "term",
+					"label": "Term",
+					"type": "string",
+					"required": true,
+					"searchable": true
+				},
+				{
+					"slug": "aliases",
+					"label": "Aliases (comma-separated)",
+					"type": "string",
+					"searchable": true
+				},
+				{
+					"slug": "definition",
+					"label": "Definition",
+					"type": "text",
+					"required": true,
+					"searchable": true
+				},
+				{
+					"slug": "category",
+					"label": "Topic",
+					"type": "string"
+				}
+			]
+		},
+		{
+			"slug": "pages",
+			"label": "Pages",
+			"labelSingular": "Page",
+			"urlPattern": "/pages/{slug}",
+			"supports": ["drafts", "revisions", "preview", "search", "seo"],
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"searchable": true
+				},
+				{
+					"slug": "content",
+					"label": "Content",
+					"type": "portableText",
+					"searchable": true
+				}
+			]
+		}
+	],
+	"taxonomies": [
+		{
+			"name": "category",
+			"label": "Formats",
+			"labelSingular": "Format",
+			"hierarchical": false,
+			"collections": ["posts"],
+			"terms": [
+				{
+					"slug": "til",
+					"label": "TIL",
+					"description": "Short, concrete things figured out today."
+				},
+				{
+					"slug": "lab",
+					"label": "Lab Note",
+					"description": "Experiments with models, languages, GPUs, and systems."
+				},
+				{
+					"slug": "link",
+					"label": "Link",
+					"description": "Papers, releases, and tools worth bookmarking with a short take."
+				},
+				{
+					"slug": "essay",
+					"label": "Essay",
+					"description": "Longer deep dives and mental models."
+				}
+			]
+		},
+		{
+			"name": "tag",
+			"label": "Topics",
+			"labelSingular": "Topic",
+			"hierarchical": false,
+			"collections": ["posts"],
+			"terms": [
+				{ "slug": "inference", "label": "inference" },
+				{ "slug": "gpu", "label": "gpu" },
+				{ "slug": "math", "label": "math" },
+				{ "slug": "models", "label": "models" },
+				{ "slug": "rust", "label": "rust" },
+				{ "slug": "typescript", "label": "typescript" },
+				{ "slug": "systems", "label": "systems" },
+				{ "slug": "tools", "label": "tools" }
+			]
+		},
+		{
+			"name": "series",
+			"label": "Series",
+			"labelSingular": "Series",
+			"hierarchical": false,
+			"collections": ["posts"],
+			"terms": []
+		}
+	],
+	"bylines": [
+		{
+			"id": "byline-sahil",
+			"slug": "sahil",
+			"displayName": "Sahil"
+		}
+	],
+	"menus": [
+		{
+			"name": "primary",
+			"label": "Primary Navigation",
+			"items": [
+				{ "type": "custom", "label": "Home", "url": "/" },
+				{ "type": "custom", "label": "Notes", "url": "/notes" },
+				{ "type": "custom", "label": "Glossary", "url": "/glossary" },
+				{ "type": "custom", "label": "Projects", "url": "/#projects" }
+			]
+		}
+	],
+	"widgetAreas": [
+		{
+			"name": "sidebar",
+			"label": "Sidebar",
+			"description": "Optional widgets displayed on single note pages",
+			"widgets": []
+		},
+		{
+			"name": "footer",
+			"label": "Footer",
+			"description": "Optional widgets displayed in the site footer",
+			"widgets": []
+		}
+	],
+	"sections": [],
+	"content": {
+		"pages": [],
+		"glossary": [],
+		"posts": []
+	}
+}

@@ -1,0 +1,88 @@
+---
+interface Props {
+	node?: {
+		markDef?: {
+			href?: string;
+			term?: string;
+			definition?: string;
+		};
+	};
+}
+
+const markDef = Astro.props.node?.markDef;
+const href = markDef?.href || "/glossary";
+const term = markDef?.term || "";
+const definition = markDef?.definition || "";
+---
+
+<span class="gref-wrap">
+	<a href={href} class="gref-link">
+		<slot />
+	</a>
+	{
+		definition && (
+			<span class="gref-tip" role="tooltip">
+				<span class="gref-tip__term">{term}</span>
+				<span class="gref-tip__def">{definition}</span>
+			</span>
+		)
+	}
+</span>
+
+<style>
+	.gref-wrap {
+		position: relative;
+		display: inline;
+	}
+
+	.gref-link {
+		color: var(--ink);
+		text-decoration: underline;
+		text-decoration-style: dotted;
+		text-decoration-thickness: 1.5px;
+		text-decoration-color: var(--live);
+		text-underline-offset: 3px;
+	}
+
+	.gref-link:hover {
+		background: color-mix(in srgb, var(--live) 16%, transparent);
+	}
+
+	.gref-tip {
+		position: absolute;
+		left: 0;
+		bottom: calc(100% + 8px);
+		z-index: 40;
+		width: min(300px, 80vw);
+		padding: 10px 12px;
+		border: 1px solid var(--ink);
+		background: var(--paper);
+		color: var(--ink);
+		box-shadow: 3px 3px 0 var(--ink);
+		display: none;
+		flex-direction: column;
+		gap: 4px;
+		pointer-events: none;
+		text-align: left;
+		line-height: 1.45;
+	}
+
+	.gref-tip__term {
+		font-family: var(--mono);
+		font-size: 11.5px;
+		font-weight: 600;
+		color: var(--live);
+	}
+
+	.gref-tip__def {
+		font-family: var(--sans);
+		font-size: 13px;
+		font-weight: 400;
+		color: var(--ink);
+	}
+
+	.gref-wrap:hover .gref-tip,
+	.gref-wrap:focus-within .gref-tip {
+		display: flex;
+	}
+</style>

@@ -1,0 +1,534 @@
+---
+import {
+	getEmDashCollection,
+	getTaxonomyTermsWithCacheHint,
+	getTermsForEntries,
+} from "emdash";
+import { Image, PortableText } from "emdash/ui";
+import Base from "../../layouts/Base.astro";
+import CodeBlock from "../../components/CodeBlock.astro";
+import WikiLink from "../../components/WikiLink.astro";
+import GlossaryLink from "../../components/GlossaryLink.astro";
+import NewsletterBox from "../../components/NewsletterBox.astro";
+import { formatDate } from "../../utils/locale";
+import { getReadingTime } from "../../utils/reading-time";
+import {
+	buildGlossaryIndex,
+	buildNoteIndex,
+	transformWikiLinks,
+	type GlossaryEntry,
+	type WikiNoteRef,
+} from "../../utils/wiki";
+import "../../styles/prose.css";
+
+const ptComponents = {
+	type: { code: CodeBlock },
+	mark: { wikiLink: WikiLink, glossaryLink: GlossaryLink },
+};
+
+const cursor = Astro.url.searchParams.get("cursor") || undefined;
+const activeFormat = Astro.url.searchParams.get("format")?.trim() || "";
+
+const [postsResult, formatsResult, topicsResult, glossaryRes] = await Promise.all([
+	getEmDashCollection("posts", {
+		...(activeFormat ? { where: { category: activeFormat } } : {}),
+		orderBy: { published_at: "desc" },
+		limit: 20,
+		cursor,
+	}),
+	getTaxonomyTermsWithCacheHint("category", { includeCounts: false }),
+	getTaxonomyTermsWithCacheHint("tag", { includeCounts: false }),
+	getEmDashCollection("glossary", { limit: 200 }).catch(() => ({
+		entries: [],
+		cacheHint: undefined,
+	})),
+]);
+
+if (Astro.cache?.enabled) {
+	Astro.cache.set(postsResult.cacheHint);
+	Astro.cache.set(formatsResult.cacheHint);
+	Astro.cache.set(topicsResult.cacheHint);
+	if (glossaryRes.cacheHint) Astro.cache.set(glossaryRes.cacheHint);
+}
+
+const { entries: posts, nextCursor } = postsResult;
+const formats = formatsResult.data;
+const topics = topicsResult.data;
+
+const noteIndex = buildNoteIndex(
+	posts.map((p): WikiNoteRef => ({ slug: p.id, title: p.data.title })),
+);
+const glossaryIndex = buildGlossaryIndex(
+	glossaryRes.entries.map(
+		(g): GlossaryEntry => ({
+			slug: g.id,
+			term: String((g.data as Record<string, unknown>).term || g.id),
+			aliases: ((g.data as Record<string, unknown>).aliases as string | undefined) || null,
+			definition: String((g.data as Record<string, unknown>).definition || ""),
+		}),
+	),
+);
+
+const postIds = posts.map((p) => p.data.id);
+const [tagsByEntry, catsByEntry, seriesByEntry] = await Promise.all([
+	getTermsForEntries("posts", postIds, "tag"),
+	getTermsForEntries("posts", postIds, "category"),
+	getTermsForEntries("posts", postIds, "series").catch(() => new Map()),
+]);
+
+const streamEntries = posts.map((post) => {
+	const format = (catsByEntry.get(post.data.id) ?? [])[0] ?? null;
+	const series = (seriesByEntry.get(post.data.id) ?? [])[0] ?? null;
+	const tags = tagsByEntry.get(post.data.id) ?? [];
+	const readMins = getReadingTime(post.data.content);
+	const isInline =
+		(format?.slug === "til" || format?.slug === "link") &&
+		!post.data.featured_image &&
+		readMins <= 2;
+	return { post, format, series, tags, readMins, isInline };
+});
+
+function formatUrl(slug?: string) {
+	if (!slug) return "/notes";
+	return `/notes?format=${encodeURIComponent(slug)}`;
+}
+
+function pageUrl(next?: string) {
+	const params = new URLSearchParams();
+	if (activeFormat) params.set("format", activeFormat);
+	if (next) params.set("cursor", next);
+	const qs = params.toString();
+	return qs ? `/notes?${qs}` : "/notes";
+}
+---
+
+<Base
+	title={activeFormat ? `Notes · ${activeFormat}` : "Notes"}
+	description="Daily notes, TILs, lab experiments, and essays on programming languages, models, GPUs, inference, math, and systems."
+	enableMath
+>
+	<div class="notes-shell">
+		<!-- Slim, compact pixel-ruled header + filter bar -->
+		<header class="notes-top">
+			<div class="notes-top__row">
+				<h1 class="notes-top__title">
+					Notes<span class="block-cursor" aria-hidden="true"></span>
+				</h1>
+
+				<nav class="fmt-bar" aria-label="Filter by format">
+					<a
+						href="/notes"
+						class:list={["fmt-bar__link", !activeFormat && "is-active"]}
+						aria-current={!activeFormat ? "page" : undefined}
+					>
+						all
+					</a>
+					{
+						formats.map((f) => (
+							<a
+								href={formatUrl(f.slug)}
+								class:list={[
+									"fmt-bar__link",
+									activeFormat === f.slug && "is-active",
+								]}
+								aria-current={activeFormat === f.slug ? "page" : undefined}
+							>
+								{f.slug}
+							</a>
+						))
+					}
+					<span class="fmt-bar__sep" aria-hidden="true">/</span>
+					<a href="/series" class="fmt-bar__link">series</a>
+					<a href="/glossary" class="fmt-bar__link">glossary</a>
+					<a href="/rss.xml" class="fmt-bar__link">rss</a>
+				</nav>
+			</div>
+
+			{
+				topics.length > 0 && (
+					<div class="topics-line" aria-label="Topics">
+						{topics.map((t) => (
+							<a href={`/tag/${t.slug}`} class="topic-link">
+								#{t.slug}
+							</a>
+						))}
+					</div>
+				)
+			}
+		</header>
+
+		<!-- Slim Pixel-Rail Timeline Stream -->
+		{
+			streamEntries.length === 0 ? (
+				<div class="empty-box">
+					<h2 class="empty-box__title">
+						{cursor
+							? "End of stream"
+							: activeFormat
+								? `No ${activeFormat} notes yet`
+								: "No notes published yet"}
+					</h2>
+					<p class="empty-box__text">
+						{activeFormat
+							? "Try clearing the filter or publish a new note in EmDash."
+							: "Publish your first note in the EmDash admin panel."}
+					</p>
+					{activeFormat ? (
+						<a href="/notes" class="px-btn px-btn--sm">All notes</a>
+					) : (
+						<a href="/_emdash/admin" class="px-btn px-btn--sm">Open Admin →</a>
+					)}
+				</div>
+			) : (
+				<ol class="px-stream">
+					{streamEntries.map(({ post, format, series, tags, readMins, isInline }) => {
+						const dateStr = post.data.publishedAt
+							? formatDate(post.data.publishedAt, "short")
+							: "Draft";
+						const nodeClass =
+							format?.slug === "til" || format?.slug === "link"
+								? "px-node--solid"
+								: format?.slug === "lab"
+									? "px-node--live"
+									: "px-node--hollow";
+
+						return (
+							<li class="px-entry">
+								<span class:list={["px-node", nodeClass]} aria-hidden="true" />
+
+								<div class="px-entry__meta">
+									<time datetime={post.data.publishedAt?.toISOString()}>
+										{dateStr}
+									</time>
+									{format && (
+										<a
+											href={formatUrl(format.slug)}
+											class:list={[
+												"fmt-tag",
+												format.slug === "til" && "fmt-tag--til",
+												format.slug === "lab" && "fmt-tag--lab",
+											]}
+										>
+											{format.slug}
+										</a>
+									)}
+									{series && (
+										<a href={`/series/${series.slug}`} class="series-ref">
+											{series.label}
+										</a>
+									)}
+								</div>
+
+								{isInline ? (
+									<div class="til-card">
+										<h2 class="px-entry__title">
+											<a href={`/notes/${post.id}`}>{post.data.title}</a>
+										</h2>
+										<div class="prose prose--compact til-card__body">
+											<PortableText
+												value={
+													transformWikiLinks(
+														post.data.content,
+														noteIndex,
+														glossaryIndex,
+													) as any
+												}
+												components={ptComponents}
+											/>
+										</div>
+										<div class="px-entry__foot">
+											<div class="px-entry__tags">
+												{tags.map((t) => (
+													<a href={`/tag/${t.slug}`} class="topic-link">
+														#{t.slug}
+													</a>
+												))}
+											</div>
+											<a href={`/notes/${post.id}`} class="px-entry__link">
+												#
+											</a>
+										</div>
+									</div>
+								) : (
+									<div class="note-row">
+										<h2 class="px-entry__title">
+											<a href={`/notes/${post.id}`}>{post.data.title}</a>
+										</h2>
+										{post.data.featured_image && (
+											<a
+												href={`/notes/${post.id}`}
+												class="note-row__img hard-card"
+											>
+												<Image
+													image={post.data.featured_image}
+													sizes="(min-width: 780px) 680px, 92vw"
+												/>
+											</a>
+										)}
+										{post.data.excerpt && (
+											<p class="note-row__excerpt">{post.data.excerpt}</p>
+										)}
+										<div class="px-entry__foot">
+											<div class="px-entry__tags">
+												{tags.map((t) => (
+													<a href={`/tag/${t.slug}`} class="topic-link">
+														#{t.slug}
+													</a>
+												))}
+											</div>
+											<a href={`/notes/${post.id}`} class="px-entry__link">
+												read →
+											</a>
+										</div>
+									</div>
+								)}
+							</li>
+						);
+					})}
+				</ol>
+			)
+		}
+
+		{
+			(cursor || nextCursor) && (
+				<nav class="pager" aria-label="Pagination">
+					{cursor ? (
+						<a href={pageUrl()} class="px-btn px-btn--sm">← Newer</a>
+					) : (
+						<span />
+					)}
+					{nextCursor && (
+						<a href={pageUrl(nextCursor)} class="px-btn px-btn--sm px-btn--primary">
+							Older →
+						</a>
+					)}
+				</nav>
+			)
+		}
+		<NewsletterBox />
+	</div>
+</Base>
+
+<style>
+	.notes-shell {
+		max-width: 760px;
+		margin: 0 auto;
+		padding: clamp(1.8rem, 4vw, 3rem) clamp(18px, 4vw, 28px) clamp(4rem, 7vw, 6rem);
+	}
+
+	/* Slim Header + Filters */
+	.notes-top {
+		padding-bottom: 16px;
+		margin-bottom: 28px;
+		border-bottom: 1px solid var(--ink);
+	}
+
+	.notes-top__row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px 24px;
+	}
+
+	.notes-top__title {
+		margin: 0;
+		font-family: var(--serif);
+		font-size: 32px;
+		font-weight: 500;
+		letter-spacing: -0.025em;
+		line-height: 1.05;
+	}
+
+	.fmt-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 14px;
+		font-family: var(--mono);
+		font-size: 12.5px;
+	}
+
+	.fmt-bar__link {
+		color: var(--muted);
+		padding-bottom: 2px;
+		border-bottom: 2px solid transparent;
+	}
+
+	.fmt-bar__link:hover {
+		color: var(--ink);
+	}
+
+	.fmt-bar__link.is-active {
+		color: var(--ink);
+		font-weight: 600;
+		border-bottom-color: var(--ink);
+	}
+
+	.fmt-bar__sep {
+		color: var(--hair);
+	}
+
+	.topics-line {
+		margin-top: 12px;
+		padding-top: 10px;
+		border-top: 1px solid var(--hair);
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 14px;
+	}
+
+	/* Slim Pixel-Rail Timeline */
+	.px-stream {
+		position: relative;
+		list-style: none;
+		margin: 0;
+		padding: 0 0 0 24px;
+	}
+
+	.px-stream::before {
+		content: "";
+		position: absolute;
+		left: 3px;
+		top: 8px;
+		bottom: 8px;
+		width: 1px;
+		background: var(--hair);
+	}
+
+	.px-entry {
+		position: relative;
+		padding-bottom: 28px;
+		margin-bottom: 28px;
+		border-bottom: 1px solid var(--hair);
+	}
+
+	.px-entry:last-child {
+		border-bottom: 0;
+		margin-bottom: 0;
+		padding-bottom: 0;
+	}
+
+	.px-node {
+		position: absolute;
+		left: -24px;
+		top: 5px;
+		width: 7px;
+		height: 7px;
+		background: var(--paper);
+		border: 1px solid var(--ink);
+	}
+
+	.px-node--solid {
+		background: var(--ink);
+	}
+
+	.px-node--live {
+		background: var(--live);
+		border-color: var(--live);
+	}
+
+	.px-entry__meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 7px;
+		margin-bottom: 6px;
+		font-family: var(--mono);
+		font-size: 12px;
+		color: var(--muted);
+	}
+
+	.series-ref {
+		color: var(--ink);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		text-decoration-color: var(--hair);
+	}
+
+	.series-ref:hover {
+		text-decoration-color: var(--ink);
+	}
+
+	.px-entry__title {
+		margin: 0 0 6px;
+		font-family: var(--serif);
+		font-size: 21px;
+		font-weight: 500;
+		letter-spacing: -0.015em;
+		line-height: 1.25;
+	}
+
+	.px-entry__title a:hover {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	/* Inline TIL pixel-bordered inset card */
+	.til-card {
+		margin-top: 8px;
+		padding: 16px 18px;
+		border: 1px solid var(--ink);
+		background: var(--card-bg);
+		box-shadow: 3px 3px 0 var(--ink);
+	}
+
+	.til-card__body {
+		margin: 8px 0 12px;
+	}
+
+	.til-card__body :global(.code-block) {
+		margin-block: 12px 4px;
+	}
+
+	/* Standard Note row */
+	.note-row__img {
+		display: block;
+		margin: 10px 0 12px;
+		overflow: hidden;
+	}
+
+	.note-row__img :global(img) {
+		width: 100%;
+		aspect-ratio: 16 / 9;
+		object-fit: cover;
+	}
+
+	.note-row__excerpt {
+		margin: 0 0 10px;
+		font-size: 14.5px;
+		line-height: 1.58;
+		color: var(--muted);
+	}
+
+	.px-entry__foot {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
+	.px-entry__tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 12px;
+	}
+
+	.px-entry__link {
+		font-family: var(--mono);
+		font-size: 12px;
+		color: var(--muted);
+	}
+
+	.px-entry__link:hover {
+		color: var(--ink);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.pager {
+		margin-top: 32px;
+		display: flex;
+		justify-content: space-between;
+	}
+</style>

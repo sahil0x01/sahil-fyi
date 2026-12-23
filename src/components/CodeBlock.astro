@@ -1,0 +1,142 @@
+---
+import { Code } from "astro:components";
+import type { BuiltinLanguage } from "shiki";
+
+interface Props {
+	node?: {
+		code?: string;
+		language?: string;
+		filename?: string;
+	};
+	code?: string;
+	language?: string;
+	filename?: string;
+}
+
+const props = Astro.props;
+const block = props.node ?? props;
+const rawCode = typeof block.code === "string" ? block.code : "";
+const lang = (block.language || "text").toLowerCase() as BuiltinLanguage;
+const filename = block.filename || "";
+---
+
+<div class="code-block">
+	<div class="code-block__actions">
+		{filename && <span class="code-block__file">{filename}</span>}
+		<button
+			type="button"
+			class="code-copy-btn"
+			data-copy-code
+			aria-label="Copy code to clipboard"
+			title="Copy code"
+		>
+			<svg
+				width="12"
+				height="12"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2"
+				aria-hidden="true"
+			>
+				<rect x="9" y="9" width="13" height="13"></rect>
+				<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+			</svg>
+			<span data-copy-label>Copy</span>
+		</button>
+	</div>
+	<div class="code-block__body">
+		<Code
+			code={rawCode}
+			lang={lang}
+			themes={{ light: "github-light", dark: "github-dark-default" }}
+			defaultColor={false}
+		/>
+	</div>
+</div>
+
+<style>
+	.code-block {
+		position: relative;
+		border: 1px solid var(--ink);
+		background: var(--code-bg);
+		box-shadow: 3px 3px 0 var(--ink);
+		margin-block: 1.5em;
+	}
+
+	.code-block__actions {
+		position: absolute;
+		top: 8px;
+		right: 8px;
+		z-index: 2;
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.code-block__file {
+		font-family: var(--mono);
+		font-size: 11px;
+		color: var(--subtle);
+		user-select: none;
+	}
+
+	.code-block__body :global(pre.astro-code) {
+		margin: 0;
+		padding: 16px 18px;
+		padding-top: 34px;
+		overflow-x: auto;
+		background: transparent !important;
+		font-family: var(--mono);
+		font-size: 13.5px;
+		line-height: 1.65;
+	}
+
+	.code-block__body :global(pre.astro-code code) {
+		font-family: var(--mono);
+		background: transparent;
+		border: 0;
+		padding: 0;
+	}
+
+	/* Dual-theme Shiki color mapping for light & dark modes */
+	.code-block__body :global(.astro-code span) {
+		color: var(--shiki-light);
+	}
+
+	@media (prefers-color-scheme: dark) {
+		:global(:root:not(.light)) .code-block__body :global(.astro-code span) {
+			color: var(--shiki-dark);
+		}
+	}
+
+	:global(:root.dark) .code-block__body :global(.astro-code span) {
+		color: var(--shiki-dark);
+	}
+
+	.code-copy-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		font-family: var(--mono);
+		font-size: 11px;
+		padding: 2px 7px;
+		border: 1px solid transparent;
+		background: transparent;
+		color: var(--muted);
+		cursor: pointer;
+		transition: color 100ms ease, border-color 100ms ease, background-color 100ms ease;
+	}
+
+	.code-copy-btn:hover {
+		color: var(--ink);
+		border-color: var(--hair);
+		background: var(--paper);
+	}
+
+	.code-copy-btn[data-copied="true"] {
+		color: var(--live);
+		border-color: var(--live);
+		background: var(--paper);
+	}
+</style>

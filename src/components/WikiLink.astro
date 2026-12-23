@@ -1,0 +1,51 @@
+---
+interface Props {
+	node?: {
+		markDef?: {
+			href?: string;
+			title?: string;
+			missing?: boolean;
+		};
+	};
+}
+
+const markDef = Astro.props.node?.markDef;
+const href = markDef?.href || "";
+const title = markDef?.title || "";
+const missing = Boolean(markDef?.missing);
+---
+
+{
+	missing || !href ? (
+		<span class="wiki-missing" title={`Unresolved note: ${title}`}>
+			<slot />
+		</span>
+	) : (
+		<a href={href} class="wiki-link" title={title}>
+			<slot />
+		</a>
+	)
+}
+
+<style>
+	.wiki-link {
+		color: var(--ink);
+		text-decoration: underline;
+		text-decoration-style: solid;
+		text-decoration-thickness: 1.5px;
+		text-decoration-color: var(--ink);
+		text-underline-offset: 3px;
+		background: color-mix(in srgb, var(--ink) 6%, transparent);
+		padding: 0 2px;
+	}
+
+	.wiki-link:hover {
+		background: color-mix(in srgb, var(--live) 20%, transparent);
+	}
+
+	.wiki-missing {
+		color: var(--muted);
+		border-bottom: 1px dashed var(--subtle);
+		cursor: help;
+	}
+</style>

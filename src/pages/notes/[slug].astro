@@ -1,0 +1,822 @@
+---
+import {
+	getEmDashEntry,
+	getEmDashCollection,
+	getTermsForEntries,
+	getSeoMeta,
+	decodeSlug,
+	getSiteSettings,
+} from "emdash";
+import { Image, PortableText } from "emdash/ui";
+import Base from "../../layouts/Base.astro";
+import CodeBlock from "../../components/CodeBlock.astro";
+import WikiLink from "../../components/WikiLink.astro";
+import GlossaryLink from "../../components/GlossaryLink.astro";
+import LocalGraph from "../../components/LocalGraph.astro";
+import NewsletterBox from "../../components/NewsletterBox.astro";
+import { formatDate } from "../../utils/locale";
+import { getReadingTime } from "../../utils/reading-time";
+import { resolveBlogSiteIdentity } from "../../utils/site-identity";
+import { sortSeriesPosts } from "../../utils/series";
+import {
+	buildGlossaryIndex,
+	buildNoteIndex,
+	computeLocalGraph,
+	transformWikiLinks,
+	type GlossaryEntry,
+	type WikiNoteRef,
+} from "../../utils/wiki";
+import "../../styles/prose.css";
+
+const ptComponents = {
+	type: { code: CodeBlock },
+	mark: { wikiLink: WikiLink, glossaryLink: GlossaryLink },
+};
+
+const slug = decodeSlug(Astro.params.slug);
+if (!slug) {
+	return Astro.rewrite("/404");
+}
+
+const { entry: post, error, cacheHint } = await getEmDashEntry("posts", slug);
+if (error) throw error;
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+
+if (!post) {
+	return Astro.rewrite("/404");
+}
+
+function getImageUrl(img: unknown): string | undefined {
+	if (!img || typeof img !== "object") return undefined;
+	const image = img as Record<string, unknown>;
+	if (typeof image.src === "string" && image.src) {
+		return image.src.startsWith("http")
+			? image.src
+			: `${Astro.url.origin}${image.src}`;
+	}
+	const meta = image.meta as Record<string, unknown> | undefined;
+	const storageKey =
+		(typeof meta?.storageKey === "string" ? meta.storageKey : undefined) ||
+		(typeof image.id === "string" ? image.id : undefined);
+	if (storageKey) {
+		return `${Astro.url.origin}/_emdash/api/media/file/${storageKey}`;
+	}
+	return undefined;
+}
+
+const featuredImageUrl = getImageUrl(post.data.featured_image);
+const { siteTitle } = resolveBlogSiteIdentity(await getSiteSettings());
+
+const seo = getSeoMeta(post, {
+	siteTitle,
+	siteUrl: Astro.url.origin,
+	path: Astro.url.pathname.replace(/\/$/, ""),
+	defaultOgImage: featuredImageUrl,
+});
+
+const readingTime = getReadingTime(post.data.content);
+const tags = post.data.terms?.tag ?? [];
+const format = (post.data.terms?.category ?? [])[0] ?? null;
+const seriesTerm = (post.data.terms?.series ?? [])[0] ?? null;
+
+const [recentPostsRes, glossaryRes, seriesPostsRes] = await Promise.all([
+	getEmDashCollection("posts", {
+		orderBy: { published_at: "desc" },
+		limit: 200,
+	}),
+	getEmDashCollection("glossary", { limit: 200 }).catch(() => ({
+		entries: [],
+		cacheHint: undefined,
+	})),
+	seriesTerm
+		? getEmDashCollection("posts", {
+				where: { series: seriesTerm.slug },
+				limit: 100,
+			})
+		: Promise.resolve({ entries: [], cacheHint: undefined }),
+]);
+
+const recentPosts = recentPostsRes.entries;
+if (Astro.cache?.enabled) {
+	Astro.cache.set(recentPostsRes.cacheHint);
+	if (glossaryRes.cacheHint) Astro.cache.set(glossaryRes.cacheHint);
+	if (seriesPostsRes.cacheHint) Astro.cache.set(seriesPostsRes.cacheHint);
+}
+
+const seriesPosts = seriesTerm ? sortSeriesPosts(seriesPostsRes.entries) : [];
+const seriesIndex = seriesPosts.findIndex((p) => p.id === post.id);
+const prevInSeries = seriesIndex > 0 ? seriesPosts[seriesIndex - 1] : null;
+const nextInSeries =
+	seriesIndex >= 0 && seriesIndex < seriesPosts.length - 1
+		? seriesPosts[seriesIndex + 1]
+		: null;
+
+const allNoteRefs: WikiNoteRef[] = recentPosts.map((p) => ({
+	slug: p.id,
+	title: p.data.title,
+	excerpt: p.data.excerpt,
+	publishedAt: p.data.publishedAt,
+	content: p.data.content,
+}));
+
+const glossaryEntries: GlossaryEntry[] = glossaryRes.entries.map((g) => ({
+	slug: g.id,
+	term: String((g.data as Record<string, unknown>).term || g.id),
+	aliases: ((g.data as Record<string, unknown>).aliases as string | undefined) || null,
+	definition: String((g.data as Record<string, unknown>).definition || ""),
+	category: ((g.data as Record<string, unknown>).category as string | undefined) || null,
+}));
+
+const noteIndex = buildNoteIndex(allNoteRefs);
+const glossaryIndex = buildGlossaryIndex(glossaryEntries);
+const renderedContent = transformWikiLinks(
+	post.data.content,
+	noteIndex,
+	glossaryIndex,
+);
+const localGraph = computeLocalGraph(
+	post.id,
+	post.data.title,
+	post.data.content,
+	allNoteRefs,
+	glossaryEntries,
+);
+const hasGraph = localGraph.edges.length > 0;
+
+const otherPosts = recentPosts.filter((p) => p.id !== post.id).slice(0, 3);
+const otherCatsByEntry = await getTermsForEntries(
+	"posts",
+	otherPosts.map((p) => p.data.id),
+	"category",
+);
+
+const otherNotes = otherPosts.map((p) => ({
+	post: p,
+	format: (otherCatsByEntry.get(p.data.id) ?? [])[0] ?? null,
+}));
+
+const publishedAt = post.data.publishedAt ?? null;
+const publishDate = publishedAt ? formatDate(publishedAt, "long") : null;
+
+const hasHeadings = (post.data.content ?? []).some(
+	(block) =>
+		block._type === "block" &&
+		"style" in block &&
+		(block.style === "h2" || block.style === "h3"),
+);
+const origin = Astro.url.origin;
+const noteUrl = `${origin}/notes/${post.id}`;
+const noteJsonLd = [
+	{
+		"@type": "TechArticle",
+		headline: post.data.title,
+		description: post.data.excerpt || seo.description || undefined,
+		url: noteUrl,
+		mainEntityOfPage: { "@type": "WebPage", "@id": noteUrl },
+		datePublished: publishedAt?.toISOString(),
+		dateModified: post.data.updatedAt.toISOString(),
+		author: {
+			"@type": "Person",
+			name: "Sahil",
+			url: origin,
+		},
+		keywords: tags.map((t) => t.slug).join(", ") || undefined,
+		...(featuredImageUrl ? { image: featuredImageUrl } : {}),
+	},
+	{
+		"@type": "BreadcrumbList",
+		itemListElement: [
+			{ "@type": "ListItem", position: 1, name: "Home", item: `${origin}/` },
+			{ "@type": "ListItem", position: 2, name: "Notes", item: `${origin}/notes` },
+			{ "@type": "ListItem", position: 3, name: post.data.title, item: noteUrl },
+		],
+	},
+];
+---
+
+<Base
+	title={seo.title}
+	pageTitle={seo.ogTitle}
+	description={seo.description}
+	image={seo.ogImage}
+	canonical={seo.canonical || noteUrl}
+	robots={seo.robots}
+	type="article"
+	publishedTime={publishedAt?.toISOString() ?? null}
+	modifiedTime={post.data.updatedAt.toISOString()}
+	content={{ collection: "posts", id: post.data.id, slug }}
+	markdownAltUrl={`/notes/${post.id}.md`}
+	jsonLd={noteJsonLd}
+	enableMath
+>
+	<div class="read-progress" aria-hidden="true">
+		<div class="read-progress__fill" data-read-progress></div>
+	</div>
+
+	<article>
+		<header class="band note-head">
+			<div class="wrap note-head__inner">
+				<a href="/notes" class="back-link">← Notes</a>
+
+				<h1 class="note-head__title" {...post.edit.title}>
+					{post.data.title}
+				</h1>
+
+				{
+					post.data.excerpt && (
+						<p class="note-head__excerpt" {...post.edit.excerpt}>
+							{post.data.excerpt}
+						</p>
+					)
+				}
+
+				<div class="note-head__foot">
+					<div class="note-head__date">
+						{
+							publishedAt && (
+								<time datetime={publishedAt.toISOString()}>{publishDate}</time>
+							)
+						}
+						{
+							format && (
+								<a href={`/notes?format=${format.slug}`} class="note-head__fmt">
+									in {format.slug}
+								</a>
+							)
+						}
+					</div>
+
+					{
+						tags.length > 0 && (
+							<div class="note-head__tags">
+								{tags.map((t) => (
+									<a href={`/tag/${t.slug}`} class="topic-link">
+										#{t.slug}
+									</a>
+								))}
+							</div>
+						)
+					}
+				</div>
+			</div>
+		</header>
+
+		{
+			post.data.featured_image && (
+				<div class="band note-hero">
+					<div class="wrap">
+						<div class="note-hero__frame hard-card" {...post.edit.featured_image}>
+							<Image
+								image={post.data.featured_image}
+								sizes="(min-width: 1120px) 1024px, 94vw"
+								priority
+							/>
+						</div>
+					</div>
+				</div>
+			)
+		}
+
+		<section class="band note-body-band">
+			<div class:list={["wrap note-grid", !hasHeadings && !hasGraph && !seriesTerm && "note-grid--single"]}>
+				<div class="note-main">
+					<div class="prose" data-post-content>
+						<PortableText value={renderedContent as any} components={ptComponents} />
+					</div>
+
+					{
+						seriesTerm && (prevInSeries || nextInSeries) && (
+							<nav class="series-pager" aria-label="Series navigation">
+								{prevInSeries ? (
+									<a href={`/notes/${prevInSeries.id}`} class="series-pager__btn">
+										<span class="mono-label">← Previous (Part {seriesIndex})</span>
+										<span class="series-pager__title">{prevInSeries.data.title}</span>
+									</a>
+								) : (
+									<span />
+								)}
+								{nextInSeries && (
+									<a href={`/notes/${nextInSeries.id}`} class="series-pager__btn series-pager__btn--next">
+										<span class="mono-label">Next (Part {seriesIndex + 2}) →</span>
+										<span class="series-pager__title">{nextInSeries.data.title}</span>
+									</a>
+								)}
+							</nav>
+						)
+					}
+
+					<NewsletterBox />
+
+					<div class="note-end">
+						<a href="/notes" class="px-btn px-btn--sm">← Back to notes</a>
+						<button type="button" class="px-btn px-btn--sm px-btn--ghost" data-copy-url>
+							Copy link
+						</button>
+					</div>
+				</div>
+
+				{
+					(hasHeadings || hasGraph || seriesTerm) && (
+						<aside class="note-rail" aria-label="Note navigation and graph">
+							{seriesTerm && (
+								<nav class="series-rail" aria-label={`Series: ${seriesTerm.label}`}>
+									<div class="series-rail__head">
+										<a href={`/series/${seriesTerm.slug}`} class="series-rail__title">
+											{seriesTerm.label}
+										</a>
+										<span class="mono-label">
+											{seriesIndex + 1}/{seriesPosts.length}
+										</span>
+									</div>
+									<ol class="series-rail__list">
+										{seriesPosts.map((sp, idx) => {
+											const isCurrent = sp.id === post.id;
+											return (
+												<li class:list={[isCurrent && "is-current"]}>
+													<a href={`/notes/${sp.id}`} aria-current={isCurrent ? "page" : undefined}>
+														<span class="series-rail__num">
+															{isCurrent ? "■" : String(idx + 1).padStart(2, "0")}
+														</span>
+														<span>{sp.data.title}</span>
+													</a>
+												</li>
+											);
+										})}
+									</ol>
+								</nav>
+							)}
+							{hasHeadings && (
+								<nav class="toc" data-toc>
+									<p class="mono-label toc__heading">On this page</p>
+									<ol class="toc__list" data-toc-list></ol>
+								</nav>
+							)}
+							{hasGraph && <LocalGraph graph={localGraph} />}
+						</aside>
+					)
+				}
+			</div>
+		</section>
+	</article>
+
+	{
+		otherNotes.length > 0 && (
+			<section class="band related-band" aria-labelledby="more-notes">
+				<div class="wrap">
+					<div class="related-head">
+						<h2 id="more-notes" class="mono-label">More notes</h2>
+						<a href="/notes" class="mono-label">All notes →</a>
+					</div>
+					<div class="related-grid">
+						{otherNotes.map(({ post: p, format: fmt }) => (
+							<a href={`/notes/${p.id}`} class="related-card">
+								<div class="related-card__top">
+									{p.data.publishedAt && (
+										<time
+											class="related-card__date"
+											datetime={p.data.publishedAt.toISOString()}
+										>
+											{formatDate(p.data.publishedAt, "short")}
+										</time>
+									)}
+									{fmt && <span class="fmt-tag">{fmt.slug}</span>}
+								</div>
+								<h3 class="related-card__title">{p.data.title}</h3>
+								{p.data.excerpt && (
+									<p class="related-card__excerpt">{p.data.excerpt}</p>
+								)}
+							</a>
+						))}
+					</div>
+				</div>
+			</section>
+		)
+	}
+
+	<script>
+		const bar = document.querySelector<HTMLElement>("[data-read-progress]");
+		function updateProgress() {
+			if (!bar) return;
+			const docH = document.documentElement.scrollHeight - window.innerHeight;
+			const pct = docH > 0 ? Math.min(100, Math.max(0, (window.scrollY / docH) * 100)) : 0;
+			bar.style.width = `${pct}%`;
+		}
+		window.addEventListener("scroll", updateProgress, { passive: true });
+		updateProgress();
+
+		const copyBtn = document.querySelector<HTMLButtonElement>("[data-copy-url]");
+		copyBtn?.addEventListener("click", async () => {
+			try {
+				await navigator.clipboard.writeText(window.location.href);
+				copyBtn.textContent = "Copied!";
+				setTimeout(() => (copyBtn.textContent = "Copy link"), 1500);
+			} catch {
+				copyBtn.textContent = "Failed";
+			}
+		});
+
+		const content = document.querySelector("[data-post-content]");
+		const tocList = document.querySelector("[data-toc-list]");
+		const tocNav = document.querySelector<HTMLElement>("[data-toc]");
+		if (content && tocList && tocNav) {
+			const headings = [...content.querySelectorAll<HTMLHeadingElement>("h2, h3")];
+			if (headings.length === 0) {
+				tocNav.hidden = true;
+			} else {
+				const linkMap = new Map<Element, HTMLAnchorElement>();
+				headings.forEach((h, i) => {
+					if (!h.id) h.id = `sec-${i}`;
+					const li = document.createElement("li");
+					li.className = h.tagName === "H3" ? "toc__item toc__item--sub" : "toc__item";
+					const a = document.createElement("a");
+					a.href = `#${h.id}`;
+					a.className = "toc__link";
+					a.textContent = h.textContent;
+					li.appendChild(a);
+					tocList.appendChild(li);
+					linkMap.set(h, a);
+				});
+
+				const setActive = (activeLink: HTMLAnchorElement) => {
+					linkMap.forEach((l) => l.removeAttribute("aria-current"));
+					activeLink.setAttribute("aria-current", "true");
+				};
+
+				const first = linkMap.values().next().value;
+				if (first) setActive(first);
+
+				const obs = new IntersectionObserver(
+					(entries) => {
+						for (const e of entries) {
+							const l = linkMap.get(e.target);
+							if (l && e.isIntersecting) setActive(l);
+						}
+					},
+					{ rootMargin: "-76px 0px -75% 0px" },
+				);
+				headings.forEach((h) => obs.observe(h));
+			}
+		}
+	</script>
+</Base>
+
+<style>
+	.read-progress {
+		position: fixed;
+		top: var(--mast-h);
+		left: 0;
+		right: 0;
+		height: 2px;
+		z-index: 45;
+		pointer-events: none;
+	}
+
+	.read-progress__fill {
+		height: 100%;
+		width: 0%;
+		background: var(--ink);
+	}
+
+	.note-head {
+		padding: clamp(2.4rem, 5vw, 3.8rem) 0 clamp(2rem, 3.5vw, 2.8rem);
+	}
+
+	.note-head__inner {
+		max-width: 820px;
+		margin-inline: auto;
+	}
+
+	.back-link {
+		display: inline-block;
+		margin-bottom: 18px;
+		font-family: var(--mono);
+		font-size: 12.5px;
+		color: var(--muted);
+	}
+
+	.back-link:hover {
+		color: var(--ink);
+	}
+
+	.note-head__foot {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 8px 20px;
+		padding-top: 14px;
+		border-top: 1px solid var(--hair);
+	}
+
+	.note-head__date {
+		display: flex;
+		align-items: baseline;
+		gap: 10px;
+		font-family: var(--mono);
+		font-size: 12.5px;
+		color: var(--muted);
+	}
+
+	.note-head__fmt {
+		color: var(--subtle);
+	}
+
+	.note-head__fmt:hover {
+		color: var(--ink);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.note-head__title {
+		margin: 0 0 14px;
+		font-family: var(--serif);
+		font-size: clamp(2rem, 4.4vw, 3rem);
+		font-weight: 600;
+		line-height: 1.08;
+		letter-spacing: -0.035em;
+	}
+
+	.note-head__excerpt {
+		margin: 0 0 18px;
+		font-size: clamp(17px, 1.5vw, 19px);
+		line-height: 1.58;
+		color: var(--muted);
+		max-width: 60ch;
+	}
+
+	.note-head__tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 14px;
+	}
+
+	.note-hero {
+		padding: 24px 0;
+		background: var(--side);
+	}
+
+	.note-hero__frame {
+		overflow: hidden;
+		max-width: 960px;
+		margin: 0 auto;
+	}
+
+	.note-hero__frame :global(img) {
+		width: 100%;
+		aspect-ratio: 2 / 1;
+		object-fit: cover;
+	}
+
+	.note-body-band {
+		padding: clamp(2.5rem, 4.5vw, 4rem) 0;
+	}
+
+	.note-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 230px;
+		gap: 48px;
+		align-items: start;
+	}
+
+	.note-grid--single {
+		grid-template-columns: minmax(0, 740px);
+		justify-content: center;
+	}
+
+	.series-rail {
+		margin-bottom: 24px;
+		padding: 12px 14px;
+		border: 1px solid var(--ink);
+		background: var(--card-bg);
+		box-shadow: 3px 3px 0 var(--ink);
+	}
+
+	.series-rail__head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 8px;
+		padding-bottom: 8px;
+		margin-bottom: 8px;
+		border-bottom: 1px solid var(--hair);
+	}
+
+	.series-rail__title {
+		font-size: 13px;
+		font-weight: 620;
+		color: var(--ink);
+	}
+
+	.series-rail__title:hover {
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+
+	.series-rail__list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: 6px;
+	}
+
+	.series-rail__list a {
+		display: grid;
+		grid-template-columns: 18px 1fr;
+		gap: 6px;
+		font-size: 12.5px;
+		line-height: 1.38;
+		color: var(--muted);
+	}
+
+	.series-rail__list a:hover {
+		color: var(--ink);
+	}
+
+	.series-rail__list li.is-current a {
+		color: var(--ink);
+		font-weight: 560;
+	}
+
+	.series-rail__num {
+		font-family: var(--mono);
+		font-size: 11px;
+		color: var(--subtle);
+	}
+
+	.series-rail__list li.is-current .series-rail__num {
+		color: var(--live);
+	}
+
+	.series-pager {
+		margin-top: 40px;
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 12px;
+	}
+
+	.series-pager__btn {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 12px 14px;
+		border: 1px solid var(--ink);
+		background: var(--card-bg);
+		box-shadow: 2px 2px 0 var(--ink);
+	}
+
+	.series-pager__btn:hover {
+		background: var(--hover-bg);
+	}
+
+	.series-pager__btn--next {
+		text-align: right;
+	}
+
+	.series-pager__title {
+		font-size: 14px;
+		font-weight: 560;
+		color: var(--ink);
+	}
+
+	.note-end {
+		margin-top: 48px;
+		padding-top: 24px;
+		border-top: 1px solid var(--hair);
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
+	.note-rail {
+		position: sticky;
+		top: calc(var(--mast-h) + 28px);
+	}
+
+	.toc__heading {
+		margin: 0 0 12px;
+	}
+
+	.toc__list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		border-left: 1px solid var(--hair);
+	}
+
+	.toc :global(.toc__link) {
+		display: block;
+		margin-left: -1px;
+		padding: 5px 0 5px 12px;
+		border-left: 2px solid transparent;
+		font-size: 13px;
+		line-height: 1.4;
+		color: var(--muted);
+	}
+
+	.toc :global(.toc__item--sub .toc__link) {
+		padding-left: 22px;
+	}
+
+	.toc :global(.toc__link:hover) {
+		color: var(--ink);
+	}
+
+	.toc :global(.toc__link[aria-current="true"]) {
+		border-left-color: var(--ink);
+		color: var(--ink);
+		font-weight: 560;
+	}
+
+	.related-band {
+		padding: clamp(2.5rem, 5vw, 4rem) 0;
+		background: var(--side);
+	}
+
+	.related-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		margin-bottom: 20px;
+	}
+
+	.related-head a:hover {
+		color: var(--ink);
+	}
+
+	.related-grid {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		border-top: 1px solid var(--ink);
+	}
+
+	.related-card {
+		padding: 20px 18px 20px 0;
+		border-bottom: 1px solid var(--hair);
+		border-right: 1px solid var(--hair);
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.related-card:nth-child(n + 2) {
+		padding-left: 18px;
+	}
+
+	.related-card:last-child {
+		border-right: 0;
+	}
+
+	.related-card:hover .related-card__title {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.related-card__top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	.related-card__date {
+		font-family: var(--mono);
+		font-size: 12px;
+		color: var(--muted);
+	}
+
+	.related-card__title {
+		margin: 0;
+		font-size: 17px;
+		font-weight: 600;
+		letter-spacing: -0.02em;
+		line-height: 1.3;
+	}
+
+	.related-card__excerpt {
+		margin: 0;
+		font-size: 13.5px;
+		color: var(--muted);
+		line-height: 1.5;
+	}
+
+	@media (max-width: 960px) {
+		.note-grid {
+			grid-template-columns: 1fr;
+		}
+		.toc {
+			display: none;
+		}
+		.note-rail {
+			position: static;
+		}
+		.related-grid {
+			grid-template-columns: 1fr;
+		}
+		.related-card {
+			padding: 18px 0 !important;
+			border-right: 0;
+		}
+	}
+</style>

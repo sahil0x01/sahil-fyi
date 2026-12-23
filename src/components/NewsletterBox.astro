@@ -1,0 +1,133 @@
+---
+interface Props {
+	compact?: boolean;
+}
+const { compact = false } = Astro.props;
+const SUBSTACK_BASE = "https://sahil0x01.substack.com/subscribe";
+---
+
+<section class:list={["nl-box", compact && "nl-box--compact"]} aria-label="Weekly newsletter">
+	<div class="nl-box__copy">
+		<div class="nl-box__head">
+			<p class="nl-box__title">Weekly digest</p>
+			<a
+				href="https://sahil0x01.substack.com"
+				target="_blank"
+				rel="noopener noreferrer"
+				class="nl-box__via"
+			>
+				via Substack ↗
+			</a>
+		</div>
+		<p class="nl-box__desc">
+			New notes, TILs, and lab logs once a week. Free, unsubscribe anytime.
+		</p>
+	</div>
+
+	<form
+		action={SUBSTACK_BASE}
+		method="get"
+		target="_blank"
+		rel="noopener noreferrer"
+		class="nl-form"
+	>
+		<label for={compact ? "nl-email-compact" : "nl-email"} class="sr-only">
+			Email address
+		</label>
+		<input
+			id={compact ? "nl-email-compact" : "nl-email"}
+			type="email"
+			name="email"
+			required
+			placeholder="you@domain.com"
+			autocomplete="email"
+			class="nl-form__input"
+		/>
+		<button type="submit" class="px-btn px-btn--sm px-btn--primary">
+			Subscribe →
+		</button>
+	</form>
+</section>
+
+<style>
+	.nl-box {
+		margin-top: 40px;
+		padding: 20px 22px;
+		border: 1px solid var(--ink);
+		background: var(--card-bg);
+		box-shadow: 3px 3px 0 var(--ink);
+		display: grid;
+		gap: 12px;
+	}
+
+	.nl-box--compact {
+		margin-top: 0;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		box-shadow: none;
+	}
+
+	.nl-box__head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 4px;
+	}
+
+	.nl-box__title {
+		margin: 0;
+		font-family: var(--serif);
+		font-size: 18px;
+		font-weight: 600;
+		letter-spacing: -0.02em;
+		color: var(--ink);
+	}
+
+	.nl-box__via {
+		font-family: var(--mono);
+		font-size: 11.5px;
+		color: var(--muted);
+	}
+
+	.nl-box__via:hover {
+		color: var(--ink);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.nl-box__desc {
+		margin: 0;
+		font-size: 13.5px;
+		color: var(--muted);
+	}
+
+	.nl-form {
+		display: flex;
+		gap: 8px;
+		max-width: 440px;
+	}
+
+	.nl-form__input {
+		flex: 1;
+		min-width: 0;
+		height: 32px;
+		padding: 0 10px;
+		border: 1px solid var(--ink);
+		background: var(--paper);
+		color: var(--ink);
+		font-family: var(--mono);
+		font-size: 12.5px;
+	}
+
+	.nl-form__input::placeholder {
+		color: var(--subtle);
+	}
+
+	@media (max-width: 500px) {
+		.nl-form {
+			flex-direction: column;
+		}
+	}
+</style>

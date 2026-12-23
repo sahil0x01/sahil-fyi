@@ -1,0 +1,224 @@
+---
+import {
+	getTaxonomyTermsWithCacheHint,
+	getEmDashCollection,
+	getTermsForEntries,
+	decodeSlug,
+} from "emdash";
+import Base from "../../layouts/Base.astro";
+import { formatDate } from "../../utils/locale";
+import { getReadingTime } from "../../utils/reading-time";
+
+const slug = decodeSlug(Astro.params.slug);
+const termsResult = await getTaxonomyTermsWithCacheHint("tag", {
+	includeCounts: false,
+});
+const term = slug ? termsResult.data.find((item) => item.slug === slug) : null;
+
+if (!term) {
+	return Astro.rewrite("/404");
+}
+
+const cursor = Astro.url.searchParams.get("cursor") || undefined;
+const {
+	entries: posts,
+	cacheHint,
+	nextCursor,
+} = await getEmDashCollection("posts", {
+	where: { tag: term.slug },
+	orderBy: { published_at: "desc" },
+	limit: 20,
+	cursor,
+});
+
+if (Astro.cache?.enabled) {
+	Astro.cache.set(termsResult.cacheHint);
+	Astro.cache.set(cacheHint);
+}
+
+const postIds = posts.map((p) => p.data.id);
+const [tagsByEntry, catsByEntry] = await Promise.all([
+	getTermsForEntries("posts", postIds, "tag"),
+	getTermsForEntries("posts", postIds, "category"),
+]);
+
+const entries = posts.map((post) => ({
+	post,
+	format: (catsByEntry.get(post.data.id) ?? [])[0] ?? null,
+	tags: (tagsByEntry.get(post.data.id) ?? []).filter((t) => t.slug !== term.slug),
+	readMins: getReadingTime(post.data.content),
+}));
+---
+
+<Base
+	title={`#${term.slug} — Notes`}
+	description={`All notes tagged #${term.slug}.`}
+>
+	<header class="band topic-head dot-grid">
+		<div class="wrap topic-head__row">
+			<div>
+				<h1 class="topic-head__title">#{term.slug}</h1>
+				<p class="topic-head__lead">
+					{term.description || `All notes filed under #${term.slug}, newest first.`}
+				</p>
+			</div>
+			<a href="/notes" class="px-btn px-btn--sm">← All notes</a>
+		</div>
+	</header>
+
+	<section class="band topic-body">
+		<div class="wrap">
+			{
+				entries.length === 0 ? (
+					<div class="empty-box">
+						<h2 class="empty-box__title">No notes for #{term.slug} yet</h2>
+						<p class="empty-box__text">Check back soon or browse the full stream.</p>
+						<a href="/notes" class="px-btn px-btn--sm">Browse all notes</a>
+					</div>
+				) : (
+					<ol class="ledger">
+						{entries.map(({ post, format, tags, readMins }) => (
+							<li class="ledger__item">
+								<a href={`/notes/${post.id}`} class="ledger__link">
+									<div class="ledger__meta">
+										<time
+											class="mono-label"
+											datetime={post.data.publishedAt?.toISOString()}
+										>
+											{post.data.publishedAt
+												? formatDate(post.data.publishedAt, "short")
+												: "Draft"}
+										</time>
+										{format && <span class="fmt-tag">{format.slug}</span>}
+									</div>
+									<div class="ledger__main">
+										<h2 class="ledger__title">{post.data.title}</h2>
+										{post.data.excerpt && (
+											<p class="ledger__excerpt">{post.data.excerpt}</p>
+										)}
+										<div class="ledger__tags">
+											{tags.map((t) => (
+												<span class="mono-label">#{t.slug}</span>
+											))}
+											<span class="mono-label">· {readMins} min</span>
+										</div>
+									</div>
+									<span class="ledger__arrow" aria-hidden="true">→</span>
+								</a>
+							</li>
+						))}
+					</ol>
+				)
+			}
+
+			{
+				(cursor || nextCursor) && (
+					<nav class="pager" aria-label="Pagination">
+						{cursor ? (
+							<a href={`/tag/${term.slug}`} class="px-btn px-btn--sm">← Newer</a>
+						) : (
+							<span />
+						)}
+						{nextCursor && (
+							<a
+								href={`/tag/${term.slug}?cursor=${encodeURIComponent(nextCursor)}`}
+								class="px-btn px-btn--sm px-btn--primary"
+							>
+								Older →
+							</a>
+						)}
+					</nav>
+				)
+			}
+		</div>
+	</section>
+</Base>
+
+<style>
+	.topic-head {
+		padding: clamp(2.5rem, 5vw, 4rem) 0;
+	}
+	.topic-head__row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 20px;
+	}
+	.topic-head__title {
+		margin: 8px 0 10px;
+		font-size: clamp(2.2rem, 5vw, 3.5rem);
+		font-weight: 650;
+		letter-spacing: -0.045em;
+		line-height: 1;
+	}
+	.topic-head__lead {
+		margin: 0;
+		color: var(--muted);
+		font-size: 16px;
+	}
+	.topic-body {
+		padding: clamp(2rem, 4vw, 3.5rem) 0;
+	}
+	.ledger {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		border-top: 1px solid var(--ink);
+	}
+	.ledger__item {
+		border-bottom: 1px solid var(--hair);
+	}
+	.ledger__link {
+		display: grid;
+		grid-template-columns: 165px 1fr auto;
+		gap: 12px 24px;
+		align-items: start;
+		padding: 20px 12px;
+		transition: background-color 120ms ease;
+	}
+	.ledger__link:hover {
+		background: var(--hover-bg);
+	}
+	.ledger__meta {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 8px;
+	}
+	.ledger__title {
+		margin: 0 0 6px;
+		font-size: 19px;
+		font-weight: 600;
+		letter-spacing: -0.02em;
+	}
+	.ledger__excerpt {
+		margin: 0 0 8px;
+		font-size: 14.5px;
+		color: var(--muted);
+	}
+	.ledger__tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 12px;
+	}
+	.ledger__arrow {
+		font-family: var(--mono);
+		color: var(--muted);
+	}
+	.pager {
+		margin-top: 28px;
+		display: flex;
+		justify-content: space-between;
+	}
+	@media (max-width: 720px) {
+		.ledger__link {
+			grid-template-columns: 1fr auto;
+		}
+		.ledger__meta {
+			grid-column: 1 / -1;
+			flex-direction: row;
+			align-items: center;
+		}
+	}
+</style>

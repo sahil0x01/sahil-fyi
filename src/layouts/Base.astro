@@ -1,0 +1,855 @@
+---
+import { getMenuWithCacheHint, getSiteSettingsWithCacheHint } from "emdash";
+import {
+	EmDashHead,
+	EmDashBodyStart,
+	EmDashBodyEnd,
+} from "emdash/ui";
+import { createPublicPageContext } from "emdash/page";
+import LiveSearch from "emdash/ui/search";
+import { Font } from "astro:assets";
+import { getSiteLocale } from "../utils/locale";
+import { resolveBlogSiteIdentity } from "../utils/site-identity";
+import "../styles/theme.css";
+
+interface Props {
+	title: string;
+	pageTitle?: string | null;
+	description?: string | null;
+	image?: string | null;
+	canonical?: string | null;
+	robots?: string | null;
+	type?: "website" | "article";
+	publishedTime?: string | null;
+	modifiedTime?: string | null;
+	author?: string | null;
+	content?: { collection: string; id: string; slug?: string | null };
+	enableMath?: boolean;
+	jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+	markdownAltUrl?: string | null;
+}
+
+const {
+	title,
+	pageTitle,
+	description,
+	image,
+	canonical,
+	robots,
+	type = "website",
+	publishedTime,
+	modifiedTime,
+	author,
+	content,
+	enableMath = false,
+	jsonLd,
+	markdownAltUrl,
+} = Astro.props;
+
+const [settingsResult, menuResult] = await Promise.all([
+	getSiteSettingsWithCacheHint(),
+	getMenuWithCacheHint("primary"),
+]);
+if (Astro.cache?.enabled) {
+	Astro.cache.set(settingsResult.cacheHint);
+	Astro.cache.set(menuResult.cacheHint);
+}
+
+const { siteTitle, siteTagline } = resolveBlogSiteIdentity(settingsResult.data);
+const displaySiteName = siteTitle || "Sahil";
+const titleIncludesSiteName =
+	title === displaySiteName ||
+	title.endsWith(` | ${displaySiteName}`) ||
+	title.endsWith(` — ${displaySiteName}`) ||
+	title.includes("sahil.fyi");
+const fullTitle = titleIncludesSiteName ? title : `${title} — sahil.fyi`;
+
+const rawMenuItems = menuResult.data?.items ?? [];
+const menuItems =
+	rawMenuItems.length > 0
+		? rawMenuItems
+		: [
+				{ label: "Home", url: "/", target: undefined },
+				{ label: "Notes", url: "/notes", target: undefined },
+				{ label: "Glossary", url: "/glossary", target: undefined },
+				{ label: "Projects", url: "/#projects", target: undefined },
+			];
+
+const pageCtx = createPublicPageContext({
+	Astro,
+	kind: content ? "content" : "custom",
+	pageType: type,
+	title: fullTitle,
+	pageTitle: pageTitle ?? title,
+	description: description ?? siteTagline,
+	canonical,
+	image,
+	content,
+	seo: { ogImage: image, robots },
+	articleMeta: { publishedTime, modifiedTime, author },
+	siteName: displaySiteName,
+});
+
+const isLoggedIn = !!Astro.locals.user;
+const currentPath = Astro.url.pathname.replace(/\/$/, "") || "/";
+
+function isNavCurrent(url: string): "page" | "true" | undefined {
+	if (url.startsWith("/#") || url.startsWith("#")) return undefined;
+	const clean = url.replace(/\/$/, "") || "/";
+	if (clean === currentPath) return "page";
+	if (clean !== "/" && currentPath.startsWith(`${clean}/`)) return "true";
+	return undefined;
+}
+
+const lang = getSiteLocale() ?? "en";
+const year = new Date().getFullYear();
+---
+
+<!doctype html>
+<html lang={lang}>
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<Font cssVariable="--font-display" preload />
+		<Font cssVariable="--font-body" preload />
+		<Font cssVariable="--font-mono" />
+		<title>{fullTitle}</title>
+		<EmDashHead page={pageCtx} />
+		<link
+			rel="alternate"
+			type="application/rss+xml"
+			title="sahil.fyi RSS Feed"
+			href="/rss.xml"
+		/>
+		<link
+			rel="alternate"
+			type="text/plain"
+			title="LLMs.txt"
+			href="/llms.txt"
+		/>
+		{
+			markdownAltUrl && (
+				<link
+					rel="alternate"
+					type="text/markdown"
+					title={`${title} (Markdown)`}
+					href={markdownAltUrl}
+				/>
+			)
+		}
+		{
+			jsonLd && (
+				<script
+					type="application/ld+json"
+					set:html={JSON.stringify(
+						Array.isArray(jsonLd)
+							? { "@context": "https://schema.org", "@graph": jsonLd }
+							: { "@context": "https://schema.org", ...jsonLd },
+					)}
+				/>
+			)
+		}
+		{
+			enableMath && (
+				<link
+					rel="stylesheet"
+					href="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.css"
+					crossorigin="anonymous"
+				/>
+			)
+		}
+		<script is:inline>
+			(function () {
+				var row = document.cookie.split("; ").find(function (item) {
+					return item.startsWith("theme=");
+				});
+				var theme = row ? row.slice(6) : null;
+				if (theme === "dark" || theme === "light") {
+					document.documentElement.classList.add(theme);
+				}
+			})();
+		</script>
+	</head>
+	<body>
+		<EmDashBodyStart page={pageCtx} />
+		<a href="#main" class="skip-link">Skip to content</a>
+
+		<header class="mast">
+			<div class="wrap mast__inner">
+				<a href="/" class="mast__brand" aria-label="sahil.fyi home">
+					<span class="brand-px" aria-hidden="true">S</span>
+					<span class="brand-word">sahil.fyi</span>
+				</a>
+
+				<nav class="mast__nav" aria-label="Primary">
+					<ul>
+						{
+							menuItems.map((item) => (
+								<li>
+									<a
+										href={item.url}
+										target={item.target}
+										rel={
+											item.target === "_blank"
+												? "noopener noreferrer"
+												: undefined
+										}
+										aria-current={isNavCurrent(item.url)}
+									>
+										{item.label}
+									</a>
+								</li>
+							))
+						}
+					</ul>
+				</nav>
+
+				<div class="mast__actions">
+					<button
+						type="button"
+						class="mast-search-trigger"
+						data-open-search
+						aria-label="Search notes"
+					>
+						<svg
+							width="14"
+							height="14"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							aria-hidden="true"
+						>
+							<circle cx="11" cy="11" r="7"></circle>
+							<path d="m20 20-3.5-3.5"></path>
+						</svg>
+						<span class="mast-search-trigger__label">Search</span>
+						<kbd>⌘K</kbd>
+					</button>
+
+					<a
+						href="https://github.com/sponsors/sahil0x01"
+						target="_blank"
+						rel="noopener noreferrer"
+						class="sponsor-btn"
+						aria-label="Sponsor Sahil on GitHub"
+					>
+						<svg
+							width="13"
+							height="13"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							aria-hidden="true"
+						>
+							<path d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6.5 5.5 5.5 0 0 1 21.5 12C19 16.5 12 21 12 21Z"></path>
+						</svg>
+						<span class="sponsor-btn__label">Sponsor</span>
+					</a>
+
+					<button
+						type="button"
+						class="theme-toggle"
+						data-theme-cycle
+						aria-label="Toggle color theme"
+						title="Switch theme (Auto / Light / Dark)"
+					>
+						<span class="theme-toggle__dot" aria-hidden="true"></span>
+						<span class="theme-toggle__label" data-theme-label>Auto</span>
+					</button>
+
+					{
+						isLoggedIn && (
+							<a href="/_emdash/admin" class="px-btn px-btn--sm">
+								Admin
+							</a>
+						)
+					}
+				</div>
+			</div>
+		</header>
+
+		<main id="main" tabindex="-1">
+			<slot />
+		</main>
+
+		<footer class="band band--ink site-footer">
+			<div class="wrap">
+				<div class="footer-grid">
+					<div class="footer-col footer-col--brand">
+						<a href="/" class="mast__brand">
+							<span class="brand-px brand-px--inv" aria-hidden="true">S</span>
+							<span class="brand-word">sahil.fyi</span>
+						</a>
+						<p class="footer-bio">
+							Open source software in TypeScript &amp; Rust. Daily notes on
+							models, inference, GPUs, math, and systems.
+						</p>
+						<p class="footer-status">
+							<span>Building prefill.here</span>
+						</p>
+					</div>
+
+					<div class="footer-col">
+						<p class="mono-label footer-heading">Site</p>
+						<ul class="footer-links">
+							<li><a href="/">Home</a></li>
+							<li><a href="/notes">Notes</a></li>
+							<li><a href="/glossary">Glossary</a></li>
+							<li><a href="/#projects">Projects</a></li>
+							<li><a href="/search">Search</a></li>
+							<li><a href="/rss.xml">RSS Feed</a></li>
+						</ul>
+					</div>
+
+					<div class="footer-col">
+						<p class="mono-label footer-heading">Elsewhere</p>
+						<ul class="footer-links">
+							<li>
+								<a href="https://prefill.here" target="_blank" rel="noopener noreferrer">
+									prefill.here ↗
+								</a>
+							</li>
+							<li>
+								<a href="https://github.com/sahil0x01" target="_blank" rel="noopener noreferrer">
+									GitHub ↗
+								</a>
+							</li>
+							<li>
+								<a href="https://x.com/sahil0x01" target="_blank" rel="noopener noreferrer">
+									X / Twitter ↗
+								</a>
+							</li>
+							<li>
+								<a href="mailto:hi@sahil.fyi">hi@sahil.fyi</a>
+							</li>
+						</ul>
+					</div>
+				</div>
+
+				<div class="footer-bottom">
+					<span>© {year} Sahil · sahil.fyi</span>
+					<span>
+						Hosted on Cloudflare Workers · Powered by{" "}
+						<a href="https://emdashcms.com" target="_blank" rel="noopener noreferrer">
+							EmDash
+						</a>
+					</span>
+				</div>
+			</div>
+		</footer>
+
+		<!-- Command-K Search Dialog -->
+		<dialog class="search-dialog" id="search-dialog" aria-label="Search notes">
+			<div class="search-dialog__box hard-card">
+				<div class="search-dialog__head">
+					<span class="mono-label">Search Notes</span>
+					<button
+						type="button"
+						class="search-dialog__close"
+						data-close-search
+						aria-label="Close search"
+					>
+						ESC
+					</button>
+				</div>
+				<div class="search-dialog__body">
+					<LiveSearch
+						placeholder="Search titles, topics, concepts..."
+						class="cmd-search"
+						inputClass="cmd-search__input"
+						resultsClass="cmd-search__results"
+						resultClass="cmd-search__result"
+						collections={["posts", "pages"]}
+					/>
+					<div class="search-dialog__foot">
+						<a href="/search" class="mono-label">Open full search page →</a>
+						<span class="mono-label">⌘K to toggle</span>
+					</div>
+				</div>
+			</div>
+		</dialog>
+
+		<script>
+			// Theme switcher (cycles system -> light -> dark)
+			const root = document.documentElement;
+			const cycleBtn = document.querySelector<HTMLButtonElement>("[data-theme-cycle]");
+			const labelEl = document.querySelector<HTMLElement>("[data-theme-label]");
+
+			function getStoredTheme(): "system" | "light" | "dark" {
+				const row = document.cookie
+					.split("; ")
+					.find((item) => item.startsWith("theme="));
+				const val = row?.slice(6);
+				if (val === "light" || val === "dark") return val;
+				return "system";
+			}
+
+			function applyTheme(theme: "system" | "light" | "dark") {
+				const secure = location.protocol === "https:" ? "; Secure" : "";
+				if (theme === "system") {
+					document.cookie = `theme=; path=/; max-age=0; SameSite=Lax${secure}`;
+					root.classList.remove("light", "dark");
+				} else {
+					document.cookie = `theme=${theme}; path=/; max-age=31536000; SameSite=Lax${secure}`;
+					root.classList.remove("light", "dark");
+					root.classList.add(theme);
+				}
+				if (labelEl) {
+					labelEl.textContent =
+						theme === "system" ? "Auto" : theme === "light" ? "Light" : "Dark";
+				}
+			}
+
+			applyTheme(getStoredTheme());
+
+			cycleBtn?.addEventListener("click", () => {
+				const curr = getStoredTheme();
+				const next =
+					curr === "system" ? "dark" : curr === "dark" ? "light" : "system";
+				applyTheme(next);
+			});
+
+			// Command-K Search Dialog
+			const dialog = document.getElementById("search-dialog") as HTMLDialogElement | null;
+			const openBtns = document.querySelectorAll("[data-open-search]");
+			const closeBtn = document.querySelector("[data-close-search]");
+
+			function openSearch() {
+				if (!dialog) return;
+				if (!dialog.open) dialog.showModal();
+				const input = dialog.querySelector<HTMLInputElement>("input");
+				setTimeout(() => input?.focus(), 20);
+			}
+
+			openBtns.forEach((btn) => btn.addEventListener("click", openSearch));
+			closeBtn?.addEventListener("click", () => dialog?.close());
+			dialog?.addEventListener("click", (e) => {
+				if (e.target === dialog) dialog.close();
+			});
+
+			document.addEventListener("keydown", (e) => {
+				if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+					e.preventDefault();
+					if (dialog?.open) dialog.close();
+					else openSearch();
+				}
+			});
+
+			// Copy button handler for Shiki CodeBlock
+			document.querySelectorAll<HTMLButtonElement>("[data-copy-code]").forEach((btn) => {
+				btn.addEventListener("click", async () => {
+					const block = btn.closest(".code-block");
+					const codeEl = block?.querySelector("code");
+					if (!codeEl) return;
+					const labelEl = btn.querySelector<HTMLElement>("[data-copy-label]");
+					try {
+						await navigator.clipboard.writeText(codeEl.textContent || "");
+						btn.dataset.copied = "true";
+						if (labelEl) labelEl.textContent = "Copied";
+						setTimeout(() => {
+							delete btn.dataset.copied;
+							if (labelEl) labelEl.textContent = "Copy";
+						}, 1600);
+					} catch {
+						if (labelEl) labelEl.textContent = "Failed";
+					}
+				});
+			});
+		</script>
+
+		{
+			enableMath && (
+				<script is:inline>
+					(function () {
+						var proseNodes = document.querySelectorAll(".prose");
+						var hasMath = false;
+						proseNodes.forEach(function (el) {
+							if (el.textContent && el.textContent.indexOf("$") !== -1) {
+								hasMath = true;
+							}
+						});
+						if (!hasMath) return;
+						var s1 = document.createElement("script");
+						s1.src = "https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.js";
+						s1.crossOrigin = "anonymous";
+						s1.onload = function () {
+							var s2 = document.createElement("script");
+							s2.src = "https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/contrib/auto-render.min.js";
+							s2.crossOrigin = "anonymous";
+							s2.onload = function () {
+								if (typeof renderMathInElement === "function") {
+									proseNodes.forEach(function (el) {
+										renderMathInElement(el, {
+											delimiters: [
+												{ left: "$$", right: "$$", display: true },
+												{ left: "$", right: "$", display: false }
+											],
+											throwOnError: false
+										});
+									});
+								}
+							};
+							document.head.appendChild(s2);
+						};
+						document.head.appendChild(s1);
+					})();
+				</script>
+			)
+		}
+
+		<EmDashBodyEnd page={pageCtx} />
+	</body>
+</html>
+
+<style>
+	/* Masthead */
+	.mast {
+		position: sticky;
+		top: 0;
+		z-index: 50;
+		height: var(--mast-h);
+		background: var(--paper);
+		border-bottom: 1px solid var(--hair);
+	}
+
+	.mast__inner {
+		height: 100%;
+		display: grid;
+		grid-template-columns: auto 1fr auto;
+		align-items: center;
+		gap: 20px;
+	}
+
+	.mast__brand {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		font-weight: 640;
+		font-size: 16px;
+		letter-spacing: -0.025em;
+	}
+
+	.brand-px {
+		display: inline-grid;
+		place-items: center;
+		width: 24px;
+		height: 24px;
+		background: var(--ink);
+		color: var(--paper);
+		font-family: var(--mono);
+		font-size: 13px;
+		font-weight: 600;
+		clip-path: var(--notch-sm);
+	}
+
+	.brand-px--inv {
+		background: #ffffff;
+		color: #000000;
+	}
+
+	.mast__nav ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 24px;
+	}
+
+	.mast__nav a {
+		font-size: 14px;
+		font-weight: 460;
+		color: var(--muted);
+		padding: 6px 2px;
+		border-bottom: 2px solid transparent;
+		transition: color 120ms ease, border-color 120ms ease;
+	}
+
+	.mast__nav a:hover {
+		color: var(--ink);
+	}
+
+	.mast__nav a[aria-current="page"],
+	.mast__nav a[aria-current="true"] {
+		color: var(--ink);
+		font-weight: 560;
+		border-bottom-color: var(--ink);
+	}
+
+	.mast__actions {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+
+	.mast-search-trigger {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		height: 32px;
+		padding: 0 10px;
+		border: 1px solid var(--hair);
+		background: var(--side);
+		color: var(--muted);
+		font-family: var(--sans);
+		font-size: 13px;
+		cursor: pointer;
+		transition: border-color 120ms ease, color 120ms ease;
+	}
+
+	.mast-search-trigger:hover {
+		border-color: var(--ink);
+		color: var(--ink);
+	}
+
+	.sponsor-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		height: 32px;
+		padding: 0 10px;
+		border: 1px solid var(--hair);
+		background: transparent;
+		color: var(--ink);
+		font-family: var(--mono);
+		font-size: 11.5px;
+		transition: border-color 120ms ease, background-color 120ms ease;
+	}
+
+	.sponsor-btn svg {
+		color: var(--live);
+		flex-shrink: 0;
+	}
+
+	.sponsor-btn:hover {
+		border-color: var(--ink);
+		background: var(--hover-bg);
+	}
+
+	.sponsor-btn:hover svg {
+		fill: var(--live);
+	}
+
+	.theme-toggle {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		height: 32px;
+		padding: 0 10px;
+		border: 1px solid var(--hair);
+		background: transparent;
+		color: var(--muted);
+		font-family: var(--mono);
+		font-size: 11.5px;
+		cursor: pointer;
+		transition: border-color 120ms ease, color 120ms ease;
+	}
+
+	.theme-toggle:hover {
+		border-color: var(--ink);
+		color: var(--ink);
+	}
+
+	.theme-toggle__dot {
+		width: 8px;
+		height: 8px;
+		background: var(--ink);
+	}
+
+	/* Footer */
+	.site-footer {
+		padding: clamp(3.5rem, 6vw, 5rem) 0 2rem;
+	}
+
+	.footer-grid {
+		display: grid;
+		grid-template-columns: 1.5fr 1fr 1fr;
+		gap: 40px;
+		padding-bottom: 40px;
+		border-bottom: 1px solid var(--hair);
+	}
+
+	.footer-bio {
+		margin: 14px 0 16px;
+		color: var(--muted);
+		font-size: 14.5px;
+		max-width: 38ch;
+		line-height: 1.6;
+	}
+
+	.footer-status {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		margin: 0;
+		font-family: var(--mono);
+		font-size: 12px;
+		color: var(--ink);
+	}
+
+	.footer-heading {
+		margin: 0 0 14px;
+	}
+
+	.footer-links {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: 9px;
+		font-size: 14.5px;
+	}
+
+	.footer-links a {
+		color: var(--muted);
+		transition: color 120ms ease;
+	}
+
+	.footer-links a:hover {
+		color: var(--ink);
+	}
+
+	.footer-bottom {
+		padding-top: 20px;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 10px 24px;
+		font-family: var(--mono);
+		font-size: 12px;
+		color: var(--muted);
+	}
+
+	.footer-bottom a {
+		color: var(--ink);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	/* Command-K Dialog */
+	.search-dialog {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		max-width: 580px;
+		width: calc(100% - 32px);
+		margin-top: 12vh;
+		overflow: visible;
+	}
+
+	.search-dialog::backdrop {
+		background: rgba(11, 11, 11, 0.55);
+	}
+
+	.search-dialog__box {
+		background: var(--paper);
+		color: var(--ink);
+	}
+
+	.search-dialog__head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 12px 16px;
+		border-bottom: 1px solid var(--hair);
+		background: var(--side);
+	}
+
+	.search-dialog__close {
+		font-family: var(--mono);
+		font-size: 11px;
+		padding: 3px 7px;
+		border: 1px solid var(--hair);
+		background: var(--paper);
+		color: var(--muted);
+		cursor: pointer;
+	}
+
+	.search-dialog__close:hover {
+		border-color: var(--ink);
+		color: var(--ink);
+	}
+
+	.search-dialog__body {
+		padding: 14px 16px;
+	}
+
+	.search-dialog__body :global(.cmd-search),
+	.search-dialog__body :global(.cmd-search > *),
+	.search-dialog__body :global(.cmd-search form) {
+		display: block;
+		width: 100%;
+	}
+
+	.search-dialog__body :global(.cmd-search__input) {
+		display: block;
+		width: 100%;
+		height: 42px;
+		padding: 0 12px;
+		border: 1px solid var(--ink);
+		background: var(--card-bg);
+		color: var(--ink);
+		font-family: var(--sans);
+		font-size: 15px;
+		outline: none;
+	}
+
+	.search-dialog__body :global(.cmd-search__results) {
+		position: static !important;
+		margin-top: 10px;
+		max-height: 280px;
+		overflow-y: auto;
+		background: var(--card-bg) !important;
+		border: 1px solid var(--hair) !important;
+		box-shadow: none !important;
+	}
+
+	.search-dialog__body :global(.cmd-search__result) {
+		display: block;
+		padding: 10px 12px;
+		border-bottom: 1px solid var(--hair);
+		font-size: 14px;
+		color: var(--ink) !important;
+		background: transparent;
+	}
+
+	.search-dialog__body :global(.cmd-search__result:hover) {
+		background: var(--hover-bg) !important;
+	}
+
+	.search-dialog__foot {
+		margin-top: 12px;
+		padding-top: 10px;
+		border-top: 1px solid var(--hair);
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+	}
+
+	.search-dialog__foot a:hover {
+		color: var(--ink);
+	}
+
+	@media (max-width: 760px) {
+		.mast__inner {
+			grid-template-columns: auto 1fr auto;
+			gap: 12px;
+		}
+		.mast__nav ul {
+			gap: 14px;
+		}
+		.mast-search-trigger__label,
+		.mast-search-trigger kbd,
+		.sponsor-btn__label {
+			display: none;
+		}
+		.footer-grid {
+			grid-template-columns: 1fr;
+			gap: 28px;
+		}
+	}
+</style>

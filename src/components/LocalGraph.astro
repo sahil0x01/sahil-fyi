@@ -1,0 +1,392 @@
+---
+import type { LocalGraphData } from "../utils/wiki";
+
+interface Props {
+	graph: LocalGraphData;
+}
+
+const { graph } = Astro.props;
+const hasConnections = graph.edges.length > 0;
+const serialized = JSON.stringify(graph);
+---
+
+{
+	hasConnections && (
+		<section class="lgraph" aria-label="Local note graph">
+			<div class="lgraph__head">
+				<span class="mono-label">Graph</span>
+				<span class="lgraph__count mono-label">
+					{graph.nodes.length - 1} linked
+				</span>
+			</div>
+			<div class="lgraph__box dot-grid" data-local-graph={serialized}>
+				<canvas class="lgraph__canvas" width="230" height="210"></canvas>
+				<div class="lgraph__tip" data-graph-tip hidden></div>
+			</div>
+			<div class="lgraph__legend">
+				<span><i class="lg-sq lg-sq--curr" /> current</span>
+				<span><i class="lg-sq lg-sq--note" /> note</span>
+				<span><i class="lg-sq lg-sq--gloss" /> term</span>
+			</div>
+		</section>
+	)
+}
+
+<script>
+	interface GNode {
+		id: string;
+		label: string;
+		href: string;
+		kind: "current" | "note" | "glossary";
+		x: number;
+		y: number;
+		vx: number;
+		vy: number;
+	}
+
+	interface GEdge {
+		source: string;
+		target: string;
+		direction: "in" | "out";
+	}
+
+	function initGraph(container: HTMLElement) {
+		const raw = container.dataset.localGraph;
+		if (!raw) return;
+		const data = JSON.parse(raw) as { nodes: Omit<GNode, "x" | "y" | "vx" | "vy">[]; edges: GEdge[] };
+		const canvas = container.querySelector<HTMLCanvasElement>(".lgraph__canvas");
+		const tip = container.querySelector<HTMLElement>("[data-graph-tip]");
+		if (!canvas) return;
+		const ctx = canvas.getContext("2d");
+		if (!ctx) return;
+
+		const dpr = Math.min(window.devicePixelRatio || 1, 2);
+		const W = container.clientWidth || 230;
+		const H = 210;
+		canvas.width = W * dpr;
+		canvas.height = H * dpr;
+		canvas.style.width = `${W}px`;
+		canvas.style.height = `${H}px`;
+		ctx.scale(dpr, dpr);
+
+		const cx = W / 2;
+		const cy = H / 2;
+		const radius = Math.min(W, H) * 0.34;
+		const others = data.nodes.filter((n) => n.kind !== "current");
+
+		const nodes: GNode[] = data.nodes.map((n) => {
+			if (n.kind === "current") {
+				return { ...n, x: cx, y: cy, vx: 0, vy: 0 };
+			}
+			const idx = others.indexOf(n);
+			const angle = (idx / Math.max(others.length, 1)) * Math.PI * 2 - Math.PI / 2;
+			return {
+				...n,
+				x: cx + Math.cos(angle) * radius,
+				y: cy + Math.sin(angle) * radius,
+				vx: 0,
+				vy: 0,
+			};
+		});
+
+		const nodeById = new Map(nodes.map((n) => [n.id, n]));
+		let hovered: GNode | null = null;
+		let dragging: GNode | null = null;
+		let moved = false;
+
+		function getColors() {
+			const cs = getComputedStyle(document.documentElement);
+			return {
+				ink: cs.getPropertyValue("--ink").trim() || "#0b0b0b",
+				paper: cs.getPropertyValue("--paper").trim() || "#f7f6f2",
+				muted: cs.getPropertyValue("--muted").trim() || "#5c5952",
+				hair: cs.getPropertyValue("--hair").trim() || "#d6d3cb",
+				live: cs.getPropertyValue("--live").trim() || "#2f7d4f",
+			};
+		}
+
+		function shortLabel(text: string): string {
+			return text.length > 16 ? `${text.slice(0, 15).trimEnd()}…` : text;
+		}
+
+		function stepPhysics() {
+			const repulsion = 950;
+			const springLen = Math.min(W, H) * 0.34;
+			const k = 0.035;
+
+			for (let i = 0; i < nodes.length; i++) {
+				const a = nodes[i];
+				if (a === dragging) continue;
+				for (let j = i + 1; j < nodes.length; j++) {
+					const b = nodes[j];
+					const dx = b.x - a.x || 0.1;
+					const dy = b.y - a.y || 0.1;
+					const distSq = dx * dx + dy * dy + 16;
+					const force = repulsion / distSq;
+					const dist = Math.sqrt(distSq);
+					const fx = (dx / dist) * force;
+					const fy = (dy / dist) * force;
+					if (a.kind !== "current") {
+						a.vx -= fx;
+						a.vy -= fy;
+					}
+					if (b.kind !== "current" && b !== dragging) {
+						b.vx += fx;
+						b.vy += fy;
+					}
+				}
+			}
+
+			for (const e of data.edges) {
+				const a = nodeById.get(e.source);
+				const b = nodeById.get(e.target);
+				if (!a || !b) continue;
+				const dx = b.x - a.x;
+				const dy = b.y - a.y;
+				const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+				const delta = (dist - springLen) * k;
+				const fx = (dx / dist) * delta;
+				const fy = (dy / dist) * delta;
+				if (a.kind !== "current" && a !== dragging) {
+					a.vx += fx;
+					a.vy += fy;
+				}
+				if (b.kind !== "current" && b !== dragging) {
+					b.vx -= fx;
+					b.vy -= fy;
+				}
+			}
+
+			for (const n of nodes) {
+				if (n.kind === "current" && n !== dragging) {
+					n.vx += (cx - n.x) * 0.08;
+					n.vy += (cy - n.y) * 0.08;
+				}
+				if (n !== dragging) {
+					n.vx *= 0.82;
+					n.vy *= 0.82;
+					n.x = Math.max(22, Math.min(W - 22, n.x + n.vx));
+					n.y = Math.max(20, Math.min(H - 24, n.y + n.vy));
+				}
+			}
+		}
+
+		function draw() {
+			if (!ctx) return;
+			const c = getColors();
+			ctx.clearRect(0, 0, W, H);
+
+			// Draw edges
+			for (const e of data.edges) {
+				const a = nodeById.get(e.source);
+				const b = nodeById.get(e.target);
+				if (!a || !b) continue;
+				const isHot = hovered && (hovered.id === a.id || hovered.id === b.id);
+				ctx.beginPath();
+				ctx.moveTo(a.x, a.y);
+				ctx.lineTo(b.x, b.y);
+				ctx.strokeStyle = isHot ? c.ink : c.hair;
+				ctx.lineWidth = isHot ? 1.5 : 1;
+				ctx.setLineDash(e.direction === "in" ? [] : [3, 3]);
+				ctx.stroke();
+				ctx.setLineDash([]);
+			}
+
+			// Draw pixel-square nodes + labels
+			ctx.font = '10.5px "IBM Plex Mono", ui-monospace, monospace';
+			ctx.textAlign = "center";
+
+			for (const n of nodes) {
+				const isHot = hovered?.id === n.id;
+				const size = n.kind === "current" ? 10 : isHot ? 9 : 7;
+				const half = size / 2;
+
+				if (n.kind === "current") {
+					ctx.fillStyle = c.ink;
+					ctx.fillRect(n.x - half, n.y - half, size, size);
+				} else if (n.kind === "glossary") {
+					ctx.fillStyle = c.live;
+					ctx.fillRect(n.x - half, n.y - half, size, size);
+				} else {
+					ctx.fillStyle = isHot ? c.ink : c.paper;
+					ctx.fillRect(n.x - half, n.y - half, size, size);
+					ctx.strokeStyle = c.ink;
+					ctx.lineWidth = 1.5;
+					ctx.strokeRect(n.x - half, n.y - half, size, size);
+				}
+
+				ctx.fillStyle = isHot || n.kind === "current" ? c.ink : c.muted;
+				ctx.fillText(shortLabel(n.label), n.x, n.y + half + 12);
+			}
+		}
+
+		let frames = 0;
+		let raf = 0;
+		function tick() {
+			stepPhysics();
+			draw();
+			frames++;
+			if (frames < 120 || dragging) {
+				raf = requestAnimationFrame(tick);
+			}
+		}
+		tick();
+
+		function hitTest(x: number, y: number): GNode | null {
+			for (let i = nodes.length - 1; i >= 0; i--) {
+				const n = nodes[i];
+				if (Math.hypot(n.x - x, n.y - y) <= 13) return n;
+			}
+			return null;
+		}
+
+		function getPos(e: MouseEvent) {
+			const rect = canvas!.getBoundingClientRect();
+			return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+		}
+
+		canvas.addEventListener("mousemove", (e) => {
+			const { x, y } = getPos(e);
+			if (dragging) {
+				moved = true;
+				dragging.x = Math.max(18, Math.min(W - 18, x));
+				dragging.y = Math.max(18, Math.min(H - 22, y));
+				draw();
+				return;
+			}
+			const hit = hitTest(x, y);
+			hovered = hit;
+			canvas.style.cursor = hit && hit.kind !== "current" ? "pointer" : "default";
+			if (tip) {
+				if (hit) {
+					tip.textContent = hit.label;
+					tip.hidden = false;
+				} else {
+					tip.hidden = true;
+				}
+			}
+			draw();
+		});
+
+		canvas.addEventListener("mousedown", (e) => {
+			const { x, y } = getPos(e);
+			const hit = hitTest(x, y);
+			if (hit) {
+				dragging = hit;
+				moved = false;
+				cancelAnimationFrame(raf);
+				tick();
+			}
+		});
+
+		window.addEventListener("mouseup", () => {
+			if (!dragging) return;
+			const target = dragging;
+			dragging = null;
+			if (!moved && target.kind !== "current" && target.href) {
+				window.location.href = target.href;
+			}
+		});
+
+		canvas.addEventListener("mouseleave", () => {
+			hovered = null;
+			if (tip) tip.hidden = true;
+			draw();
+		});
+
+		// Redraw when theme class changes
+		new MutationObserver(() => draw()).observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ["class"],
+		});
+	}
+
+	document.querySelectorAll<HTMLElement>("[data-local-graph]").forEach(initGraph);
+</script>
+
+<style>
+	.lgraph {
+		margin-top: 24px;
+	}
+
+	.lgraph__head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 8px;
+	}
+
+	.lgraph__count {
+		color: var(--subtle);
+	}
+
+	.lgraph__box {
+		position: relative;
+		border: 1px solid var(--ink);
+		background-color: var(--card-bg);
+		box-shadow: 3px 3px 0 var(--ink);
+		overflow: hidden;
+	}
+
+	.lgraph__canvas {
+		display: block;
+		width: 100%;
+		height: 210px;
+	}
+
+	.lgraph__tip {
+		position: absolute;
+		left: 6px;
+		right: 6px;
+		bottom: 6px;
+		padding: 4px 7px;
+		border: 1px solid var(--ink);
+		background: var(--paper);
+		color: var(--ink);
+		font-family: var(--mono);
+		font-size: 10.5px;
+		line-height: 1.3;
+		pointer-events: none;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.lgraph__tip[hidden] {
+		display: none;
+	}
+
+	.lgraph__legend {
+		margin-top: 8px;
+		display: flex;
+		gap: 12px;
+		font-family: var(--mono);
+		font-size: 10.5px;
+		color: var(--muted);
+	}
+
+	.lgraph__legend span {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+	}
+
+	.lg-sq {
+		display: inline-block;
+		width: 7px;
+		height: 7px;
+	}
+
+	.lg-sq--curr {
+		background: var(--ink);
+	}
+
+	.lg-sq--note {
+		border: 1.5px solid var(--ink);
+		background: var(--paper);
+	}
+
+	.lg-sq--gloss {
+		background: var(--live);
+	}
+</style>

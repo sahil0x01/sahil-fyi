@@ -1,0 +1,405 @@
+---
+import { getEmDashCollection } from "emdash";
+import Base from "../layouts/Base.astro";
+import {
+	computeGlossaryMentions,
+	type GlossaryEntry,
+	type WikiNoteRef,
+} from "../utils/wiki";
+
+const [glossaryRes, postsRes] = await Promise.all([
+	getEmDashCollection("glossary", { limit: 200 }),
+	getEmDashCollection("posts", {
+		orderBy: { published_at: "desc" },
+		limit: 200,
+	}),
+]);
+
+if (Astro.cache?.enabled) {
+	Astro.cache.set(glossaryRes.cacheHint);
+	Astro.cache.set(postsRes.cacheHint);
+}
+
+const terms: GlossaryEntry[] = glossaryRes.entries
+	.map((e) => ({
+		slug: e.id,
+		term: String((e.data as Record<string, unknown>).term || e.id),
+		aliases: ((e.data as Record<string, unknown>).aliases as string | undefined) || null,
+		definition: String((e.data as Record<string, unknown>).definition || ""),
+		category: ((e.data as Record<string, unknown>).category as string | undefined) || null,
+	}))
+	.sort((a, b) => a.term.localeCompare(b.term));
+
+const allNotes: WikiNoteRef[] = postsRes.entries.map((p) => ({
+	slug: p.id,
+	title: p.data.title,
+	excerpt: p.data.excerpt,
+	publishedAt: p.data.publishedAt,
+	content: p.data.content,
+}));
+
+const mentionsBySlug = computeGlossaryMentions(terms, allNotes);
+
+// Group alphabetically
+const grouped = new Map<string, GlossaryEntry[]>();
+for (const t of terms) {
+	const letter = (t.term[0] || "#").toUpperCase();
+	const bucket = grouped.get(letter) ?? [];
+	bucket.push(t);
+	grouped.set(letter, bucket);
+}
+const letters = [...grouped.keys()].sort();
+const origin = Astro.url.origin;
+const glossaryJsonLd = {
+	"@type": "DefinedTermSet",
+	name: "sahil.fyi Technical Glossary",
+	url: `${origin}/glossary`,
+	hasDefinedTerm: terms.map((t) => ({
+		"@type": "DefinedTerm",
+		name: t.term,
+		description: t.definition,
+		url: `${origin}/glossary#${t.slug}`,
+		...(t.aliases
+			? {
+					alternateName: t.aliases
+						.split(",")
+						.map((s) => s.trim())
+						.filter(Boolean),
+				}
+			: {}),
+	})),
+};
+---
+
+<Base
+	title="Glossary"
+	description="Reusable definitions for terms, concepts, and abbreviations referenced across my notes."
+	canonical={`${origin}/glossary`}
+	jsonLd={glossaryJsonLd}
+>
+	<header class="band gloss-head">
+		<div class="wrap gloss-head__grid">
+			<div>
+				<h1 class="gloss-head__title">Glossary</h1>
+				<p class="gloss-head__lead">
+					Short definitions I reuse across notes via <code>[[Term]]</code>{" "}
+					links so I don't have to re-introduce the same concepts repeatedly.
+				</p>
+			</div>
+
+			<div class="gloss-filter">
+				<label for="glossary-filter" class="sr-only">Filter glossary terms</label>
+				<input
+					id="glossary-filter"
+					type="search"
+					placeholder="Filter terms..."
+					class="gloss-filter__input"
+					data-glossary-filter
+				/>
+			</div>
+		</div>
+	</header>
+
+	{
+		letters.length > 0 && (
+			<nav class="band gloss-alpha" aria-label="Jump to letter">
+				<div class="wrap gloss-alpha__inner">
+					{letters.map((letter) => (
+						<a href={`#letter-${letter}`} class="gloss-alpha__link">
+							{letter}
+						</a>
+					))}
+				</div>
+			</nav>
+		)
+	}
+
+	<section class="band gloss-body">
+		<div class="wrap">
+			{
+				terms.length === 0 ? (
+					<div class="empty-box">
+						<h2 class="empty-box__title">No glossary terms yet</h2>
+						<p class="empty-box__text">
+							Add terms in the EmDash admin under Glossary, then reference them
+							in any note with <code>[[Term]]</code>.
+						</p>
+						<a href="/_emdash/admin" class="px-btn px-btn--sm">
+							Open Admin →
+						</a>
+					</div>
+				) : (
+					<div class="gloss-groups" data-glossary-list>
+						{letters.map((letter) => (
+							<section
+								id={`letter-${letter}`}
+								class="gloss-group"
+								data-glossary-group
+							>
+								<h2 class="gloss-group__letter">{letter}</h2>
+								<dl class="gloss-list">
+									{(grouped.get(letter) ?? []).map((item) => {
+										const refs = mentionsBySlug.get(item.slug) ?? [];
+										return (
+											<div
+												id={item.slug}
+												class="gloss-item"
+												data-glossary-item
+												data-search={`${item.term} ${item.aliases ?? ""} ${item.definition} ${item.category ?? ""}`.toLowerCase()}
+											>
+												<dt class="gloss-item__term">
+													<a href={`#${item.slug}`}>{item.term}</a>
+													{item.category && (
+														<span class="gloss-item__cat">{item.category}</span>
+													)}
+												</dt>
+												<dd class="gloss-item__body">
+													<p class="gloss-item__def">{item.definition}</p>
+													{item.aliases && (
+														<p class="gloss-item__aliases">
+															Also: {item.aliases}
+														</p>
+													)}
+													{refs.length > 0 && (
+														<div class="gloss-item__refs">
+															<span>Mentioned in:</span>
+															{refs.map((r) => (
+																<a href={`/notes/${r.slug}`}>{r.title}</a>
+															))}
+														</div>
+													)}
+												</dd>
+											</div>
+										);
+									})}
+								</dl>
+							</section>
+						))}
+					</div>
+				)
+			}
+		</div>
+	</section>
+
+	<script>
+		const input = document.querySelector<HTMLInputElement>("[data-glossary-filter]");
+		const groups = document.querySelectorAll<HTMLElement>("[data-glossary-group]");
+
+		input?.addEventListener("input", () => {
+			const q = input.value.trim().toLowerCase();
+			groups.forEach((group) => {
+				const items = group.querySelectorAll<HTMLElement>("[data-glossary-item]");
+				let visible = 0;
+				items.forEach((item) => {
+					const haystack = item.dataset.search || "";
+					const show = !q || haystack.includes(q);
+					item.hidden = !show;
+					if (show) visible++;
+				});
+				group.hidden = visible === 0;
+			});
+		});
+	</script>
+</Base>
+
+<style>
+	.gloss-head {
+		padding: clamp(2.6rem, 5vw, 4rem) 0;
+	}
+
+	.gloss-head__grid {
+		display: grid;
+		grid-template-columns: 1.3fr 0.7fr;
+		gap: 24px 48px;
+		align-items: end;
+	}
+
+	.gloss-head__title {
+		margin: 0 0 10px;
+		font-family: var(--serif);
+		font-size: clamp(2.4rem, 5vw, 3.6rem);
+		font-weight: 500;
+		line-height: 1;
+		letter-spacing: -0.025em;
+	}
+
+	.gloss-head__lead {
+		margin: 0;
+		font-size: 16px;
+		line-height: 1.6;
+		color: var(--muted);
+		max-width: 52ch;
+	}
+
+	.gloss-head__lead code {
+		font-family: var(--mono);
+		font-size: 0.88em;
+		padding: 1px 5px;
+		border: 1px solid var(--hair);
+		background: var(--side);
+		color: var(--ink);
+	}
+
+	.gloss-filter__input {
+		width: 100%;
+		height: 38px;
+		padding: 0 12px;
+		border: 1px solid var(--ink);
+		background: var(--card-bg);
+		color: var(--ink);
+		font-family: var(--sans);
+		font-size: 14px;
+	}
+
+	.gloss-alpha {
+		background: var(--side);
+	}
+
+	.gloss-alpha__inner {
+		padding-top: 10px;
+		padding-bottom: 10px;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 16px;
+	}
+
+	.gloss-alpha__link {
+		font-family: var(--mono);
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--muted);
+	}
+
+	.gloss-alpha__link:hover {
+		color: var(--ink);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.gloss-body {
+		padding: clamp(2rem, 4vw, 3.5rem) 0 clamp(3.5rem, 6vw, 5rem);
+	}
+
+	.gloss-groups {
+		display: grid;
+		gap: 44px;
+	}
+
+	.gloss-group {
+		display: grid;
+		grid-template-columns: 72px minmax(0, 1fr);
+		gap: 16px 32px;
+		align-items: start;
+	}
+
+	.gloss-group[hidden],
+	.gloss-item[hidden] {
+		display: none;
+	}
+
+	.gloss-group__letter {
+		margin: 0;
+		font-family: var(--mono);
+		font-size: 28px;
+		font-weight: 600;
+		line-height: 1;
+		color: var(--ink);
+		padding-top: 14px;
+	}
+
+	.gloss-list {
+		margin: 0;
+		border-top: 1px solid var(--ink);
+	}
+
+	.gloss-item {
+		padding: 18px 0;
+		border-bottom: 1px solid var(--hair);
+		scroll-margin-top: calc(var(--mast-h) + 20px);
+	}
+
+	.gloss-item:target {
+		background: color-mix(in srgb, var(--live) 10%, transparent);
+		padding-inline: 12px;
+		margin-inline: -12px;
+	}
+
+	.gloss-item__term {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 6px;
+		font-size: 18px;
+		font-weight: 620;
+		letter-spacing: -0.02em;
+	}
+
+	.gloss-item__term a:hover {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.gloss-item__cat {
+		font-family: var(--mono);
+		font-size: 12px;
+		font-weight: 400;
+		color: var(--muted);
+	}
+
+	.gloss-item__body {
+		margin: 0;
+	}
+
+	.gloss-item__def {
+		margin: 0;
+		font-size: 15.5px;
+		line-height: 1.62;
+		color: var(--muted);
+		max-width: 64ch;
+	}
+
+	.gloss-item__aliases {
+		margin: 6px 0 0;
+		font-family: var(--mono);
+		font-size: 12px;
+		color: var(--subtle);
+	}
+
+	.gloss-item__refs {
+		margin-top: 10px;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 6px 12px;
+		font-family: var(--mono);
+		font-size: 12px;
+		color: var(--muted);
+	}
+
+	.gloss-item__refs a {
+		color: var(--ink);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		text-decoration-color: var(--hair);
+	}
+
+	.gloss-item__refs a:hover {
+		text-decoration-color: var(--ink);
+	}
+
+	@media (max-width: 760px) {
+		.gloss-head__grid,
+		.gloss-group {
+			grid-template-columns: 1fr;
+		}
+		.gloss-group[hidden],
+	.gloss-item[hidden] {
+		display: none;
+	}
+
+	.gloss-group__letter {
+			padding-top: 0;
+		}
+	}
+</style>

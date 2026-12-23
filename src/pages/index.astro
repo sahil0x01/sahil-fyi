@@ -1,0 +1,707 @@
+---
+import { getEmDashCollection, getTermsForEntries } from "emdash";
+import Base from "../layouts/Base.astro";
+import { formatDate } from "../utils/locale";
+import { getReadingTime } from "../utils/reading-time";
+
+const { entries: recentPosts, cacheHint } = await getEmDashCollection("posts", {
+	orderBy: { published_at: "desc" },
+	limit: 5,
+});
+
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+
+const postIds = recentPosts.map((p) => p.data.id);
+const [tagsByEntry, catsByEntry] = await Promise.all([
+	getTermsForEntries("posts", postIds, "tag"),
+	getTermsForEntries("posts", postIds, "category"),
+]);
+
+const notesFeed = recentPosts.map((post) => {
+	const format = (catsByEntry.get(post.data.id) ?? [])[0] ?? null;
+	const tags = (tagsByEntry.get(post.data.id) ?? []).slice(0, 4);
+	const readMins = getReadingTime(post.data.content);
+	return { post, format, tags, readMins };
+});
+
+const projects = [
+	{
+		id: "prefill",
+		name: "prefill.here",
+		tagline: "Encrypted productivity suite",
+		year: "2026",
+		summary:
+			"An open-source, end-to-end encrypted suite — Notes, Journal, Tasks, Docs, Sheets, and Drive under one key. Everything encrypts locally in the browser before it ever leaves your device.",
+		live: "https://prefill.here",
+		liveLabel: "prefill.here",
+		github: "https://github.com/sahil0x01",
+	},
+	{
+		id: "lofi",
+		name: "lofi-skylines",
+		tagline: "Generative night soundscapes",
+		year: "2026",
+		summary:
+			"Pixel-art nights across fourteen cities, pairing procedurally generated tracks with weather sound beds and distant storm thunder.",
+		live: "https://lofi-skylines.mrsheerluck003.workers.dev",
+		liveLabel: "Open app",
+		github: "https://github.com/sahil0x01/lofi-skylines",
+	},
+	{
+		id: "odin",
+		name: "Odin by Example",
+		tagline: "Annotated language guide",
+		year: "2026",
+		summary:
+			"Hands-on, annotated example programs for learning the Odin programming language from the ground up.",
+		live: "https://odinbyexample.com",
+		liveLabel: "odinbyexample.com",
+		github: "https://github.com/sahil0x01/odinbyexample",
+	},
+];
+const origin = Astro.url.origin;
+const homeJsonLd = [
+	{
+		"@type": "Person",
+		"@id": `${origin}/#person`,
+		name: "Sahil",
+		url: origin,
+		description:
+			"Open source software engineer building in TypeScript and Rust. Creator of prefill.here.",
+		sameAs: [
+			"https://github.com/sahil0x01",
+			"https://x.com/sahil0x01",
+			"https://prefill.here",
+		],
+	},
+	{
+		"@type": "WebSite",
+		"@id": `${origin}/#website`,
+		url: origin,
+		name: "sahil.fyi",
+		author: { "@id": `${origin}/#person` },
+		potentialAction: {
+			"@type": "SearchAction",
+			target: `${origin}/search?q={search_term_string}`,
+			"query-input": "required name=search_term_string",
+		},
+	},
+];
+---
+
+<Base
+	title="Sahil — sahil.fyi"
+	description="Sahil builds open source software in TypeScript and Rust. Creator of prefill.here. Daily notes on systems, inference, GPUs, and math."
+	canonical={`${origin}/`}
+	jsonLd={homeJsonLd}
+>
+	<!-- Clean Editorial Hero -->
+	<section class="band hero-band dot-grid">
+		<div class="wrap hero-inner">
+			<p class="hero-status">
+				Currently building <a href="https://prefill.here" target="_blank" rel="noopener noreferrer">prefill.here</a>.
+			</p>
+
+			<h1 class="hero-title">
+				Sahil<span class="block-cursor" aria-hidden="true"></span>
+			</h1>
+
+			<p class="hero-lead">
+				I build open source software in <strong>TypeScript</strong> and{" "}
+				<strong>Rust</strong>. I also keep a daily notebook on programming
+				languages, models, GPUs, inference, and math.
+			</p>
+
+			<div class="hero-row">
+				<a href="/notes" class="px-btn px-btn--primary">
+					Read notes <span aria-hidden="true">→</span>
+				</a>
+				<nav class="hero-links" aria-label="Links">
+					<a href="https://github.com/sahil0x01" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+					<a href="https://x.com/sahil0x01" target="_blank" rel="noopener noreferrer">X ↗</a>
+					<a href="mailto:hi@sahil.fyi">hi@sahil.fyi</a>
+				</nav>
+			</div>
+		</div>
+	</section>
+
+	<!-- Interactive Project Stage -->
+	<section id="projects" class="band section-pad" aria-labelledby="projects-heading">
+		<div class="wrap">
+			<div class="section-top">
+				<h2 id="projects-heading" class="section-title">Projects</h2>
+				<p class="section-sub">Select a project to inspect it.</p>
+			</div>
+
+			<div class="explorer" data-project-explorer>
+				<!-- Left: Clean scannable index -->
+				<div class="explorer__list" role="tablist" aria-label="Projects">
+					{
+						projects.map((p, idx) => (
+							<button
+								type="button"
+								role="tab"
+								id={`tab-${p.id}`}
+								aria-selected={idx === 0 ? "true" : "false"}
+								aria-controls={`panel-${p.id}`}
+								class:list={["exp-row", idx === 0 && "is-active"]}
+								data-project-tab={p.id}
+							>
+								<span class="exp-row__main">
+									<span class="exp-row__name">{p.name}</span>
+									<span class="exp-row__tag">{p.tagline}</span>
+								</span>
+								<span class="exp-row__arrow" aria-hidden="true">→</span>
+							</button>
+						))
+					}
+				</div>
+
+				<!-- Right: Pixel-notched preview stage -->
+				<div class="explorer__stage px-frame">
+					<div class="px-frame__inner stage-box">
+						{
+							projects.map((p, idx) => (
+								<div
+									id={`panel-${p.id}`}
+									role="tabpanel"
+									aria-labelledby={`tab-${p.id}`}
+									class:list={["stage-panel", idx === 0 && "is-active"]}
+									hidden={idx !== 0}
+									data-project-panel={p.id}
+								>
+									<!-- Custom crisp pixel/geometric artwork per project -->
+									<div class="stage-art" aria-hidden="true">
+										{p.id === "prefill" && (
+											<svg viewBox="0 0 360 150" fill="none" xmlns="http://www.w3.org/2000/svg">
+												<rect x="24" y="26" width="96" height="98" stroke="currentColor" stroke-width="1.5" />
+												<rect x="34" y="38" width="52" height="6" fill="currentColor" opacity="0.85" />
+												<rect x="34" y="52" width="72" height="4" fill="currentColor" opacity="0.25" />
+												<rect x="34" y="62" width="60" height="4" fill="currentColor" opacity="0.25" />
+												<rect x="34" y="72" width="68" height="4" fill="currentColor" opacity="0.25" />
+												<rect x="34" y="96" width="32" height="14" fill="currentColor" />
+												<path d="M134 75 H166" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4" />
+												<rect x="172" y="55" width="40" height="40" stroke="currentColor" stroke-width="1.5" fill="var(--side)" />
+												<rect x="184" y="69" width="16" height="14" fill="currentColor" />
+												<path d="M187 69 V64 C187 61 197 61 197 64 V69" stroke="currentColor" stroke-width="2" />
+												<path d="M218 75 H250" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4" />
+												<rect x="256" y="34" width="80" height="82" stroke="currentColor" stroke-width="1.5" opacity="0.55" />
+												<text x="266" y="58" font-family="monospace" font-size="9" fill="currentColor" opacity="0.6">a8f3 9c10</text>
+												<text x="266" y="74" font-family="monospace" font-size="9" fill="currentColor" opacity="0.6">4e2b 7d01</text>
+												<text x="266" y="90" font-family="monospace" font-size="9" fill="currentColor" opacity="0.6">f019 c4a2</text>
+											</svg>
+										)}
+										{p.id === "lofi" && (
+											<svg viewBox="0 0 360 150" fill="none" xmlns="http://www.w3.org/2000/svg">
+												<rect x="44" y="24" width="4" height="4" fill="currentColor" opacity="0.4" />
+												<rect x="128" y="18" width="4" height="4" fill="currentColor" opacity="0.5" />
+												<rect x="242" y="28" width="4" height="4" fill="currentColor" opacity="0.35" />
+												<rect x="304" y="22" width="8" height="8" fill="currentColor" opacity="0.85" />
+												<rect x="24" y="88" width="36" height="46" fill="currentColor" opacity="0.25" />
+												<rect x="64" y="64" width="44" height="70" fill="currentColor" opacity="0.85" />
+												<rect x="74" y="76" width="6" height="6" fill="var(--paper)" />
+												<rect x="88" y="76" width="6" height="6" fill="var(--paper)" />
+												<rect x="74" y="92" width="6" height="6" fill="var(--paper)" />
+												<rect x="112" y="48" width="52" height="86" fill="currentColor" opacity="0.65" />
+												<rect x="124" y="60" width="6" height="6" fill="var(--paper)" />
+												<rect x="142" y="76" width="6" height="6" fill="var(--paper)" />
+												<rect x="124" y="92" width="6" height="6" fill="var(--paper)" />
+												<rect x="168" y="76" width="38" height="58" fill="currentColor" opacity="0.35" />
+												<rect x="210" y="54" width="48" height="80" fill="currentColor" opacity="0.9" />
+												<rect x="222" y="68" width="6" height="6" fill="var(--paper)" />
+												<rect x="238" y="84" width="6" height="6" fill="var(--paper)" />
+												<rect x="262" y="82" width="42" height="52" fill="currentColor" opacity="0.45" />
+												<rect x="308" y="96" width="28" height="38" fill="currentColor" opacity="0.25" />
+											</svg>
+										)}
+										{p.id === "odin" && (
+											<svg viewBox="0 0 360 150" fill="none" xmlns="http://www.w3.org/2000/svg">
+												<rect x="32" y="24" width="296" height="102" stroke="currentColor" stroke-width="1.5" />
+												<line x1="32" y1="46" x2="328" y2="46" stroke="currentColor" stroke-width="1" opacity="0.35" />
+												<text x="46" y="39" font-family="monospace" font-size="10" fill="currentColor" opacity="0.6">main.odin</text>
+												<text x="46" y="68" font-family="monospace" font-size="11" fill="currentColor">package main</text>
+												<text x="46" y="88" font-family="monospace" font-size="11" fill="currentColor" opacity="0.7">main :: proc() &#123;</text>
+												<text x="64" y="106" font-family="monospace" font-size="11" fill="var(--live)">fmt.println("hello, odin")</text>
+												<text x="46" y="120" font-family="monospace" font-size="11" fill="currentColor" opacity="0.7">&#125;</text>
+											</svg>
+										)}
+									</div>
+
+									<div class="stage-info">
+										<div class="stage-info__head">
+											<h3 class="stage-info__title">{p.name}</h3>
+											<span class="stage-info__year">{p.year}</span>
+										</div>
+										<p class="stage-info__desc">{p.summary}</p>
+										<div class="stage-info__links">
+											{p.live && (
+												<a
+													href={p.live}
+													target="_blank"
+													rel="noopener noreferrer"
+													class="px-btn px-btn--sm px-btn--primary"
+												>
+													{p.liveLabel} ↗
+												</a>
+											)}
+											<a
+												href={p.github}
+												target="_blank"
+												rel="noopener noreferrer"
+												class="px-btn px-btn--sm"
+											>
+												GitHub ↗
+											</a>
+										</div>
+									</div>
+								</div>
+							))
+						}
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<!-- Recent Notes -->
+	<section class="band section-pad" aria-labelledby="notes-heading">
+		<div class="wrap">
+			<div class="section-top">
+				<h2 id="notes-heading" class="section-title">Writing</h2>
+				<div class="writing-links">
+					<a href="/notes">All notes →</a>
+					<a href="/rss.xml">RSS</a>
+				</div>
+			</div>
+
+			{
+				notesFeed.length === 0 ? (
+					<div class="empty-box">
+						<h3 class="empty-box__title">No notes published yet</h3>
+						<p class="empty-box__text">
+							Publish your first note from the EmDash admin panel.
+						</p>
+						<a href="/_emdash/admin" class="px-btn px-btn--sm">
+							Open Admin →
+						</a>
+					</div>
+				) : (
+					<ol class="ledger">
+						{notesFeed.map(({ post, format, tags, readMins }) => {
+							const dateStr = post.data.publishedAt
+								? formatDate(post.data.publishedAt, "short")
+								: "Draft";
+							return (
+								<li class="ledger__item">
+									<a href={`/notes/${post.id}`} class="ledger__link">
+										<div class="ledger__meta">
+											<time
+												class="ledger__date"
+												datetime={post.data.publishedAt?.toISOString()}
+											>
+												{dateStr}
+											</time>
+											{format && (
+												<span
+													class:list={[
+														"fmt-tag",
+														format.slug === "til" && "fmt-tag--til",
+														format.slug === "lab" && "fmt-tag--lab",
+													]}
+												>
+													{format.slug}
+												</span>
+											)}
+										</div>
+										<div class="ledger__main">
+											<h3 class="ledger__title">{post.data.title}</h3>
+											{post.data.excerpt && (
+												<p class="ledger__excerpt">{post.data.excerpt}</p>
+											)}
+											<div class="ledger__tags">
+												{tags.map((t) => (
+													<span class="topic-link">#{t.slug}</span>
+												))}
+											</div>
+										</div>
+										<span class="ledger__arrow" aria-hidden="true">→</span>
+									</a>
+								</li>
+							);
+						})}
+					</ol>
+				)
+			}
+		</div>
+	</section>
+
+	<script>
+		const explorer = document.querySelector("[data-project-explorer]");
+		if (explorer) {
+			const tabs = explorer.querySelectorAll<HTMLButtonElement>("[data-project-tab]");
+			const panels = explorer.querySelectorAll<HTMLElement>("[data-project-panel]");
+
+			function activate(id: string) {
+				tabs.forEach((t) => {
+					const active = t.dataset.projectTab === id;
+					t.classList.toggle("is-active", active);
+					t.setAttribute("aria-selected", String(active));
+				});
+				panels.forEach((p) => {
+					const active = p.dataset.projectPanel === id;
+					p.classList.toggle("is-active", active);
+					p.hidden = !active;
+				});
+			}
+
+			tabs.forEach((tab) => {
+				tab.addEventListener("click", () => {
+					if (tab.dataset.projectTab) activate(tab.dataset.projectTab);
+				});
+				tab.addEventListener("mouseenter", () => {
+					if (window.matchMedia("(hover: hover)").matches && tab.dataset.projectTab) {
+						activate(tab.dataset.projectTab);
+					}
+				});
+			});
+		}
+	</script>
+</Base>
+
+<style>
+	/* Hero */
+	.hero-band {
+		padding: clamp(3.5rem, 8vw, 6.5rem) 0;
+	}
+
+	.hero-inner {
+		max-width: 720px;
+		margin-inline: 0;
+	}
+
+	.hero-status {
+		margin: 0 0 22px;
+		font-family: var(--mono);
+		font-size: 13px;
+		color: var(--muted);
+	}
+
+	.hero-status a {
+		color: var(--ink);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		text-decoration-color: var(--hair);
+	}
+
+	.hero-status a:hover {
+		text-decoration-color: var(--ink);
+	}
+
+	.hero-title {
+		margin: 0 0 20px;
+		font-family: var(--serif);
+		font-size: clamp(3.8rem, 8.5vw, 6.2rem);
+		font-weight: 400;
+		line-height: 0.92;
+		letter-spacing: -0.035em;
+	}
+
+	.hero-lead {
+		margin: 0 0 28px;
+		font-size: clamp(17.5px, 1.5vw, 20px);
+		line-height: 1.58;
+		color: var(--muted);
+		max-width: 46ch;
+	}
+
+	.hero-lead strong {
+		color: var(--ink);
+		font-weight: 560;
+	}
+
+	.hero-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 16px 28px;
+	}
+
+	.hero-links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px 20px;
+		font-family: var(--mono);
+		font-size: 13px;
+		color: var(--muted);
+	}
+
+	.hero-links a:hover {
+		color: var(--ink);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	/* Sections */
+	.section-pad {
+		padding: clamp(3.2rem, 6vw, 5.2rem) 0;
+	}
+
+	.section-top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 10px 24px;
+		margin-bottom: 28px;
+	}
+
+	.section-title {
+		margin: 0;
+		font-family: var(--serif);
+		font-size: clamp(2rem, 3.4vw, 2.7rem);
+		font-weight: 500;
+		letter-spacing: -0.025em;
+		line-height: 1.08;
+	}
+
+	.section-sub {
+		margin: 0;
+		font-size: 14px;
+		color: var(--muted);
+	}
+
+	/* Interactive Project Stage */
+	.explorer {
+		display: grid;
+		grid-template-columns: 310px minmax(0, 1fr);
+		gap: clamp(24px, 4vw, 48px);
+		align-items: start;
+	}
+
+	.explorer__list {
+		display: flex;
+		flex-direction: column;
+		border-top: 1px solid var(--ink);
+	}
+
+	.exp-row {
+		appearance: none;
+		background: transparent;
+		border: 0;
+		border-bottom: 1px solid var(--hair);
+		padding: 16px 10px;
+		width: 100%;
+		text-align: left;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		cursor: pointer;
+		color: var(--muted);
+		transition: background-color 100ms ease, color 100ms ease;
+	}
+
+	.exp-row:hover {
+		background: var(--hover-bg);
+		color: var(--ink);
+	}
+
+	.exp-row.is-active {
+		background: var(--side);
+		color: var(--ink);
+	}
+
+	.exp-row__main {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.exp-row__name {
+		font-family: var(--sans);
+		font-size: 16px;
+		font-weight: 560;
+		letter-spacing: -0.02em;
+		color: inherit;
+	}
+
+	.exp-row.is-active .exp-row__name {
+		font-weight: 650;
+	}
+
+	.exp-row__tag {
+		font-size: 13px;
+		color: var(--muted);
+	}
+
+	.exp-row__arrow {
+		font-family: var(--mono);
+		font-size: 14px;
+		opacity: 0;
+		transition: opacity 100ms ease, transform 100ms ease;
+	}
+
+	.exp-row:hover .exp-row__arrow,
+	.exp-row.is-active .exp-row__arrow {
+		opacity: 1;
+	}
+
+	.stage-box {
+		background: var(--card-bg);
+		padding: clamp(20px, 3vw, 30px);
+	}
+
+	.stage-art {
+		background: var(--side);
+		border: 1px solid var(--hair);
+		margin-bottom: 22px;
+		padding: 14px;
+		color: var(--ink);
+	}
+
+	.stage-art svg {
+		width: 100%;
+		height: auto;
+		display: block;
+		max-height: 170px;
+	}
+
+	.stage-info__head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 16px;
+		margin-bottom: 10px;
+	}
+
+	.stage-info__title {
+		margin: 0;
+		font-family: var(--serif);
+		font-size: 28px;
+		font-weight: 500;
+		letter-spacing: -0.02em;
+	}
+
+	.stage-info__year {
+		font-family: var(--mono);
+		font-size: 12px;
+		color: var(--muted);
+	}
+
+	.stage-info__desc {
+		margin: 0 0 22px;
+		font-size: 15.5px;
+		line-height: 1.62;
+		color: var(--muted);
+		max-width: 56ch;
+	}
+
+	.stage-info__links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+	}
+
+	/* Writing / Notes Ledger */
+	.writing-links {
+		display: flex;
+		gap: 18px;
+		font-family: var(--mono);
+		font-size: 13px;
+		color: var(--muted);
+	}
+
+	.writing-links a:hover {
+		color: var(--ink);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.ledger {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		border-top: 1px solid var(--ink);
+	}
+
+	.ledger__item {
+		border-bottom: 1px solid var(--hair);
+	}
+
+	.ledger__link {
+		display: grid;
+		grid-template-columns: 150px 1fr auto;
+		gap: 12px 24px;
+		align-items: start;
+		padding: 20px 10px;
+		transition: background-color 100ms ease;
+	}
+
+	.ledger__link:hover {
+		background: var(--hover-bg);
+	}
+
+	.ledger__meta {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 4px;
+		padding-top: 3px;
+	}
+
+	.ledger__date {
+		font-family: var(--mono);
+		font-size: 12px;
+		color: var(--muted);
+	}
+
+	.ledger__title {
+		margin: 0 0 5px;
+		font-size: 18px;
+		font-weight: 600;
+		letter-spacing: -0.02em;
+		line-height: 1.3;
+	}
+
+	.ledger__excerpt {
+		margin: 0 0 8px;
+		font-size: 14.5px;
+		color: var(--muted);
+		line-height: 1.55;
+		max-width: 60ch;
+	}
+
+	.ledger__tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 12px;
+	}
+
+	.ledger__arrow {
+		font-family: var(--mono);
+		font-size: 15px;
+		color: var(--muted);
+		padding-top: 2px;
+		transition: transform 100ms ease, color 100ms ease;
+	}
+
+	.ledger__link:hover .ledger__arrow {
+		transform: translateX(3px);
+		color: var(--ink);
+	}
+
+	@media (max-width: 840px) {
+		.explorer {
+			grid-template-columns: 1fr;
+		}
+		.ledger__link {
+			grid-template-columns: 1fr auto;
+		}
+		.ledger__meta {
+			grid-column: 1 / -1;
+			flex-direction: row;
+			align-items: center;
+			gap: 12px;
+		}
+	}
+</style>
