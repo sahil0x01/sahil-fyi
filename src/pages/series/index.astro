@@ -1,6 +1,7 @@
 ---
 import { getEmDashCollection, getTaxonomyTermsWithCacheHint } from "emdash";
 import Base from "../../layouts/Base.astro";
+import BackLink from "../../components/BackLink.astro";
 import { getReadingTime } from "../../utils/reading-time";
 import { sortSeriesPosts } from "../../utils/series";
 
@@ -49,7 +50,7 @@ const seriesIndexJsonLd = {
 				<h1 class="series-top__title">
 					Series<span class="block-cursor" aria-hidden="true"></span>
 				</h1>
-				<a href="/notes" class="series-top__back">← notes</a>
+				<BackLink href="/notes" label="notes" />
 			</div>
 			<p class="series-top__lead">
 				Ordered multi-part trails for following a topic from first principles.

@@ -8,6 +8,7 @@ import {
 import { PortableText } from "emdash/ui";
 import Base from "../../layouts/Base.astro";
 import CodeBlock from "../../components/CodeBlock.astro";
+import BackLink from "../../components/BackLink.astro";
 import { resolveBlogSiteIdentity } from "../../utils/site-identity";
 import "../../styles/prose.css";
 
@@ -46,7 +47,7 @@ const seo = getSeoMeta(page, {
 	<article class="band page-band">
 		<div class="wrap page-wrap">
 			<header class="page-head">
-				<a href="/" class="mono-label">← Home</a>
+				<BackLink href="/" label="Home" />
 				<h1 class="page-title" {...page.edit.title}>{page.data.title}</h1>
 			</header>
 			<div class="prose" {...page.edit.content}>

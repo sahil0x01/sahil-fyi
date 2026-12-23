@@ -5,6 +5,7 @@ import {
 	getTaxonomyTermsWithCacheHint,
 } from "emdash";
 import Base from "../../layouts/Base.astro";
+import BackLink from "../../components/BackLink.astro";
 import { formatDate } from "../../utils/locale";
 import { getReadingTime } from "../../utils/reading-time";
 import { sortSeriesPosts } from "../../utils/series";
@@ -60,7 +61,7 @@ const seriesJsonLd = {
 	<div class="trail-shell">
 		<header class="trail-head">
 			<div class="trail-head__nav">
-				<a href="/series">← All series</a>
+				<BackLink href="/series" label="All series" />
 				<span>
 					{orderedPosts.length} {orderedPosts.length === 1 ? "part" : "parts"} ·{" "}
 					{totalMins} min total

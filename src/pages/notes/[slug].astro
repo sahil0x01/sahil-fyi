@@ -14,6 +14,7 @@ import WikiLink from "../../components/WikiLink.astro";
 import GlossaryLink from "../../components/GlossaryLink.astro";
 import LocalGraph from "../../components/LocalGraph.astro";
 import NewsletterBox from "../../components/NewsletterBox.astro";
+import BackLink from "../../components/BackLink.astro";
 import { formatDate } from "../../utils/locale";
 import { getReadingTime } from "../../utils/reading-time";
 import { resolveBlogSiteIdentity } from "../../utils/site-identity";
@@ -216,7 +217,7 @@ const noteJsonLd = [
 	<article>
 		<header class="band note-head">
 			<div class="wrap note-head__inner">
-				<a href="/notes" class="back-link">← Notes</a>
+				<BackLink href="/notes" label="Notes" class="back-link" />
 
 				<h1 class="note-head__title" {...post.edit.title}>
 					{post.data.title}
@@ -308,7 +309,7 @@ const noteJsonLd = [
 					<NewsletterBox />
 
 					<div class="note-end">
-						<a href="/notes" class="px-btn px-btn--sm">← Back to notes</a>
+						<BackLink href="/notes" label="All notes" />
 						<button type="button" class="px-btn px-btn--sm px-btn--ghost" data-copy-url>
 							Copy link
 						</button>
@@ -487,15 +488,7 @@ const noteJsonLd = [
 	}
 
 	.back-link {
-		display: inline-block;
 		margin-bottom: 18px;
-		font-family: var(--mono);
-		font-size: 12.5px;
-		color: var(--muted);
-	}
-
-	.back-link:hover {
-		color: var(--ink);
 	}
 
 	.note-head__foot {
