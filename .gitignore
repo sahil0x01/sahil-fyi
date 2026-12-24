@@ -16,3 +16,6 @@ data.db-*
 !.env.example
 .dev.vars
 .dev.vars.*
+
+# Private planning docs
+docs/tiny-inference-engine/
