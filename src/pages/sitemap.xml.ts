@@ -4,11 +4,12 @@ import { getEmDashCollection, getTaxonomyTerms } from "emdash";
 export const GET: APIRoute = async ({ site, url }) => {
 	const origin = (site ?? new URL(url.origin)).origin;
 
-	const [postsRes, tags, seriesTerms] = await Promise.all([
+	const [postsRes, glossaryRes, tags, seriesTerms] = await Promise.all([
 		getEmDashCollection("posts", {
 			orderBy: { published_at: "desc" },
 			limit: 500,
 		}),
+		getEmDashCollection("glossary", { limit: 200 }).catch(() => ({ entries: [] })),
 		getTaxonomyTerms("tag", { includeCounts: false }).catch(() => []),
 		getTaxonomyTerms("series", { includeCounts: false }).catch(() => []),
 	]);
@@ -19,6 +20,15 @@ export const GET: APIRoute = async ({ site, url }) => {
 		{ loc: `${origin}/series`, priority: "0.8" },
 		{ loc: `${origin}/glossary`, priority: "0.8" },
 	];
+
+	for (const g of glossaryRes.entries) {
+		const lastmod = (g.data.updatedAt ?? g.data.publishedAt)?.toISOString();
+		urls.push({
+			loc: `${origin}/glossary/${g.id}`,
+			lastmod,
+			priority: "0.7",
+		});
+	}
 
 	for (const s of seriesTerms) {
 		urls.push({

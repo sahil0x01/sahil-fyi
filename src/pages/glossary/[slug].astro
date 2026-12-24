@@ -1,0 +1,381 @@
+---
+import {
+	decodeSlug,
+	getEmDashCollection,
+	getEmDashEntry,
+} from "emdash";
+import { PortableText } from "emdash/ui";
+import Base from "../../layouts/Base.astro";
+import BackLink from "../../components/BackLink.astro";
+import CodeBlock from "../../components/CodeBlock.astro";
+import WikiLink from "../../components/WikiLink.astro";
+import GlossaryLink from "../../components/GlossaryLink.astro";
+import {
+	buildGlossaryIndex,
+	buildNoteIndex,
+	computeGlossaryMentions,
+	transformWikiLinks,
+	type GlossaryEntry,
+	type WikiNoteRef,
+} from "../../utils/wiki";
+import "../../styles/prose.css";
+
+const ptComponents = {
+	type: { code: CodeBlock },
+	mark: { wikiLink: WikiLink, glossaryLink: GlossaryLink },
+};
+
+const slug = decodeSlug(Astro.params.slug);
+if (!slug) {
+	return Astro.rewrite("/404");
+}
+
+const [entryRes, allGlossaryRes, postsRes] = await Promise.all([
+	getEmDashEntry("glossary", slug),
+	getEmDashCollection("glossary", { limit: 200 }),
+	getEmDashCollection("posts", {
+		orderBy: { published_at: "desc" },
+		limit: 500,
+	}),
+]);
+
+if (entryRes.error) throw entryRes.error;
+if (Astro.cache?.enabled) {
+	Astro.cache.set(entryRes.cacheHint);
+	Astro.cache.set(allGlossaryRes.cacheHint);
+	Astro.cache.set(postsRes.cacheHint);
+}
+
+const entry = entryRes.entry;
+if (!entry) {
+	return Astro.rewrite("/404");
+}
+
+const rawData = entry.data as Record<string, unknown>;
+const term = String(rawData.term || entry.id);
+const aliases = (rawData.aliases as string | undefined) || null;
+const definition = String(rawData.definition || "");
+const category = (rawData.category as string | undefined) || null;
+const rawContent = Array.isArray(rawData.content) ? (rawData.content as unknown[]) : [];
+
+const allTerms: GlossaryEntry[] = allGlossaryRes.entries
+	.map((g) => {
+		const d = g.data as Record<string, unknown>;
+		return {
+			slug: g.id,
+			term: String(d.term || g.id),
+			aliases: (d.aliases as string | undefined) || null,
+			definition: String(d.definition || ""),
+			category: (d.category as string | undefined) || null,
+		};
+	})
+	.sort((a, b) => a.term.localeCompare(b.term));
+
+const termIndex = allTerms.findIndex((t) => t.slug === entry.id);
+const prevTerm = termIndex > 0 ? allTerms[termIndex - 1] : null;
+const nextTerm =
+	termIndex >= 0 && termIndex < allTerms.length - 1 ? allTerms[termIndex + 1] : null;
+
+const allNotes: WikiNoteRef[] = postsRes.entries.map((p) => ({
+	slug: p.id,
+	title: p.data.title,
+	excerpt: p.data.excerpt,
+	publishedAt: p.data.publishedAt,
+	content: p.data.content,
+}));
+
+const noteIndex = buildNoteIndex(allNotes);
+const glossaryIndex = buildGlossaryIndex(allTerms);
+const renderedContent = transformWikiLinks(rawContent, noteIndex, glossaryIndex);
+
+const currentEntryObj: GlossaryEntry = {
+	slug: entry.id,
+	term,
+	aliases,
+	definition,
+	category,
+};
+const mentions = computeGlossaryMentions([currentEntryObj], allNotes).get(entry.id) ?? [];
+
+const origin = Astro.url.origin;
+const termUrl = `${origin}/glossary/${entry.id}`;
+const jsonLd = [
+	{
+		"@type": "DefinedTerm",
+		name: term,
+		description: definition,
+		url: termUrl,
+		inDefinedTermSet: `${origin}/glossary`,
+		...(aliases
+			? {
+					alternateName: aliases
+						.split(",")
+						.map((s) => s.trim())
+						.filter(Boolean),
+				}
+			: {}),
+	},
+	{
+		"@type": "BreadcrumbList",
+		itemListElement: [
+			{ "@type": "ListItem", position: 1, name: "Home", item: `${origin}/` },
+			{ "@type": "ListItem", position: 2, name: "Glossary", item: `${origin}/glossary` },
+			{ "@type": "ListItem", position: 3, name: term, item: termUrl },
+		],
+	},
+];
+---
+
+<Base
+	title={`${term} — Glossary`}
+	description={definition}
+	canonical={termUrl}
+	type="article"
+	content={{ collection: "glossary", id: entry.data.id, slug }}
+	jsonLd={jsonLd}
+	enableMath
+>
+	<article>
+		<header class="band term-head">
+			<div class="wrap term-head__inner">
+				<BackLink href="/glossary" label="Glossary" class="back-link" />
+
+				<div class="term-head__top">
+					<h1 class="term-head__title">{term}</h1>
+					{category && <span class="term-head__cat">{category}</span>}
+				</div>
+
+				{
+					aliases && (
+						<p class="term-head__aliases">
+							Also known as: <span>{aliases}</span>
+						</p>
+					)
+				}
+
+				<div class="term-tldr">
+					<span class="term-tldr__label">TL;DR</span>
+					<p class="term-tldr__text">{definition}</p>
+				</div>
+			</div>
+		</header>
+
+		{
+			renderedContent.length > 0 && (
+				<section class="band term-body">
+					<div class="wrap term-body__inner">
+						<div class="prose">
+							<PortableText
+								value={renderedContent as any}
+								components={ptComponents}
+							/>
+						</div>
+					</div>
+				</section>
+			)
+		}
+
+		{
+			mentions.length > 0 && (
+				<section class="band term-refs">
+					<div class="wrap term-refs__inner">
+						<h2 class="term-refs__title">Mentioned in</h2>
+						<ul class="term-refs__list">
+							{mentions.map((r) => (
+								<li>
+									<a href={`/notes/${r.slug}`}>{r.title}</a>
+								</li>
+							))}
+						</ul>
+					</div>
+				</section>
+			)
+		}
+
+		{
+			(prevTerm || nextTerm) && (
+				<nav class="band term-nav" aria-label="Glossary navigation">
+					<div class="wrap term-nav__inner">
+						{prevTerm ? (
+							<a href={`/glossary/${prevTerm.slug}`} class="term-nav__link">
+								<span class="term-nav__dir">&larr; Previous</span>
+								<span class="term-nav__label">{prevTerm.term}</span>
+							</a>
+						) : (
+							<span />
+						)}
+						{nextTerm && (
+							<a
+								href={`/glossary/${nextTerm.slug}`}
+								class="term-nav__link term-nav__link--next"
+							>
+								<span class="term-nav__dir">Next &rarr;</span>
+								<span class="term-nav__label">{nextTerm.term}</span>
+							</a>
+						)}
+					</div>
+				</nav>
+			)
+		}
+	</article>
+</Base>
+
+<style>
+	.term-head {
+		padding: clamp(2.4rem, 5vw, 3.8rem) 0;
+	}
+
+	.term-head__inner {
+		max-width: 780px;
+	}
+
+	.term-head__top {
+		margin-top: 18px;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
+	.term-head__title {
+		margin: 0;
+		font-family: var(--serif);
+		font-size: clamp(2.2rem, 4.8vw, 3.3rem);
+		font-weight: 500;
+		line-height: 1.05;
+		letter-spacing: -0.025em;
+	}
+
+	.term-head__cat {
+		font-family: var(--mono);
+		font-size: 12.5px;
+		color: var(--muted);
+		padding: 3px 9px;
+		border: 1px solid var(--hair);
+		background: var(--side);
+	}
+
+	.term-head__aliases {
+		margin: 10px 0 0;
+		font-family: var(--mono);
+		font-size: 12.5px;
+		color: var(--subtle);
+	}
+
+	.term-head__aliases span {
+		color: var(--muted);
+	}
+
+	.term-tldr {
+		margin-top: 22px;
+		padding: 16px 18px;
+		border: 1px solid var(--ink);
+		background: var(--side);
+		box-shadow: 3px 3px 0 var(--ink);
+	}
+
+	.term-tldr__label {
+		display: inline-block;
+		font-family: var(--mono);
+		font-size: 11px;
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--live);
+		margin-bottom: 6px;
+	}
+
+	.term-tldr__text {
+		margin: 0;
+		font-size: 16px;
+		line-height: 1.62;
+		color: var(--ink);
+	}
+
+	.term-body {
+		padding: clamp(2rem, 4vw, 3.2rem) 0;
+	}
+
+	.term-body__inner {
+		max-width: 780px;
+	}
+
+	.term-refs {
+		padding: 28px 0;
+		background: var(--side);
+	}
+
+	.term-refs__inner {
+		max-width: 780px;
+	}
+
+	.term-refs__title {
+		margin: 0 0 12px;
+		font-family: var(--mono);
+		font-size: 12px;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: var(--muted);
+	}
+
+	.term-refs__list {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px 18px;
+	}
+
+	.term-refs__list a {
+		font-size: 15px;
+		color: var(--ink);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		text-decoration-color: var(--hair);
+	}
+
+	.term-refs__list a:hover {
+		text-decoration-color: var(--ink);
+	}
+
+	.term-nav {
+		padding: 24px 0 clamp(3rem, 5vw, 4.5rem);
+	}
+
+	.term-nav__inner {
+		max-width: 780px;
+		display: flex;
+		justify-content: space-between;
+		gap: 16px;
+	}
+
+	.term-nav__link {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	.term-nav__link--next {
+		text-align: right;
+	}
+
+	.term-nav__dir {
+		font-family: var(--mono);
+		font-size: 12px;
+		color: var(--muted);
+	}
+
+	.term-nav__label {
+		font-size: 16px;
+		font-weight: 600;
+		color: var(--ink);
+	}
+
+	.term-nav__link:hover .term-nav__label {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+</style>

@@ -18,6 +18,7 @@ export interface GlossaryEntry {
 	aliases?: string | null;
 	definition: string;
 	category?: string | null;
+	content?: unknown[] | null;
 }
 
 export interface BacklinkItem {
@@ -145,7 +146,7 @@ export function transformWikiLinks(
 					markDefs.push({
 						_key: markKey,
 						_type: "glossaryLink",
-						href: `/glossary#${matchedGlossary.slug}`,
+						href: `/glossary/${matchedGlossary.slug}`,
 						term: matchedGlossary.term,
 						definition: matchedGlossary.definition,
 					});
@@ -404,7 +405,7 @@ export function computeLocalGraph(
 					nodeMap.set(id, {
 						id,
 						label: targetGloss.term,
-						href: `/glossary#${targetGloss.slug}`,
+						href: `/glossary/${targetGloss.slug}`,
 						kind: "glossary",
 					});
 				}

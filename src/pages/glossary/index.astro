@@ -1,17 +1,17 @@
 ---
 import { getEmDashCollection } from "emdash";
-import Base from "../layouts/Base.astro";
+import Base from "../../layouts/Base.astro";
 import {
 	computeGlossaryMentions,
 	type GlossaryEntry,
 	type WikiNoteRef,
-} from "../utils/wiki";
+} from "../../utils/wiki";
 
 const [glossaryRes, postsRes] = await Promise.all([
 	getEmDashCollection("glossary", { limit: 200 }),
 	getEmDashCollection("posts", {
 		orderBy: { published_at: "desc" },
-		limit: 200,
+		limit: 500,
 	}),
 ]);
 
@@ -21,13 +21,17 @@ if (Astro.cache?.enabled) {
 }
 
 const terms: GlossaryEntry[] = glossaryRes.entries
-	.map((e) => ({
-		slug: e.id,
-		term: String((e.data as Record<string, unknown>).term || e.id),
-		aliases: ((e.data as Record<string, unknown>).aliases as string | undefined) || null,
-		definition: String((e.data as Record<string, unknown>).definition || ""),
-		category: ((e.data as Record<string, unknown>).category as string | undefined) || null,
-	}))
+	.map((e) => {
+		const data = e.data as Record<string, unknown>;
+		return {
+			slug: e.id,
+			term: String(data.term || e.id),
+			aliases: (data.aliases as string | undefined) || null,
+			definition: String(data.definition || ""),
+			category: (data.category as string | undefined) || null,
+			content: Array.isArray(data.content) ? (data.content as unknown[]) : null,
+		};
+	})
 	.sort((a, b) => a.term.localeCompare(b.term));
 
 const allNotes: WikiNoteRef[] = postsRes.entries.map((p) => ({
@@ -58,7 +62,7 @@ const glossaryJsonLd = {
 		"@type": "DefinedTerm",
 		name: t.term,
 		description: t.definition,
-		url: `${origin}/glossary#${t.slug}`,
+		url: `${origin}/glossary/${t.slug}`,
 		...(t.aliases
 			? {
 					alternateName: t.aliases
@@ -73,17 +77,18 @@ const glossaryJsonLd = {
 
 <Base
 	title="Glossary"
-	description="Reusable definitions for terms, concepts, and abbreviations referenced across my notes."
+	description="Self-contained visual explanations and reusable definitions for terms, concepts, and abbreviations referenced across my notes."
 	canonical={`${origin}/glossary`}
 	jsonLd={glossaryJsonLd}
+	enableMath
 >
 	<header class="band gloss-head">
 		<div class="wrap gloss-head__grid">
 			<div>
 				<h1 class="gloss-head__title">Glossary</h1>
 				<p class="gloss-head__lead">
-					Short definitions I reuse across notes via <code>[[Term]]</code>{" "}
-					links so I don't have to re-introduce the same concepts repeatedly.
+					Self-contained explanations, worked examples, and visuals for terms
+					referenced across notes via <code>[[Term]]</code> links.
 				</p>
 			</div>
 
@@ -136,6 +141,8 @@ const glossaryJsonLd = {
 								<dl class="gloss-list">
 									{(grouped.get(letter) ?? []).map((item) => {
 										const refs = mentionsBySlug.get(item.slug) ?? [];
+										const hasDeepBody =
+											Array.isArray(item.content) && item.content.length > 0;
 										return (
 											<div
 												id={item.slug}
@@ -144,10 +151,20 @@ const glossaryJsonLd = {
 												data-search={`${item.term} ${item.aliases ?? ""} ${item.definition} ${item.category ?? ""}`.toLowerCase()}
 											>
 												<dt class="gloss-item__term">
-													<a href={`#${item.slug}`}>{item.term}</a>
-													{item.category && (
-														<span class="gloss-item__cat">{item.category}</span>
-													)}
+													<a href={`/glossary/${item.slug}`}>{item.term}</a>
+													<span class="gloss-item__meta">
+														{hasDeepBody && (
+															<a
+																href={`/glossary/${item.slug}`}
+																class="gloss-item__deep"
+															>
+																full explanation &rarr;
+															</a>
+														)}
+														{item.category && (
+															<span class="gloss-item__cat">{item.category}</span>
+														)}
+													</span>
 												</dt>
 												<dd class="gloss-item__body">
 													<p class="gloss-item__def">{item.definition}</p>
@@ -336,6 +353,20 @@ const glossaryJsonLd = {
 		text-underline-offset: 3px;
 	}
 
+	.gloss-item__meta {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 12px;
+		flex-shrink: 0;
+	}
+
+	.gloss-item__deep {
+		font-family: var(--mono);
+		font-size: 12px;
+		font-weight: 500;
+		color: var(--live);
+	}
+
 	.gloss-item__cat {
 		font-family: var(--mono);
 		font-size: 12px;
@@ -390,11 +421,11 @@ const glossaryJsonLd = {
 			grid-template-columns: 1fr;
 		}
 		.gloss-group[hidden],
-	.gloss-item[hidden] {
-		display: none;
-	}
+		.gloss-item[hidden] {
+			display: none;
+		}
 
-	.gloss-group__letter {
+		.gloss-group__letter {
 			padding-top: 0;
 		}
 	}
