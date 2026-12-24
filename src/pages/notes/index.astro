@@ -29,12 +29,16 @@ const ptComponents = {
 const cursor = Astro.url.searchParams.get("cursor") || undefined;
 const activeFormat = Astro.url.searchParams.get("format")?.trim() || "";
 
-const [postsResult, formatsResult, topicsResult, glossaryRes] = await Promise.all([
+const [postsResult, allNotesResult, formatsResult, topicsResult, glossaryRes] = await Promise.all([
 	getEmDashCollection("posts", {
 		...(activeFormat ? { where: { category: activeFormat } } : {}),
 		orderBy: { published_at: "desc" },
 		limit: 20,
 		cursor,
+	}),
+	getEmDashCollection("posts", {
+		orderBy: { published_at: "desc" },
+		limit: 500,
 	}),
 	getTaxonomyTermsWithCacheHint("category", { includeCounts: false }),
 	getTaxonomyTermsWithCacheHint("tag", { includeCounts: false }),
@@ -46,6 +50,7 @@ const [postsResult, formatsResult, topicsResult, glossaryRes] = await Promise.al
 
 if (Astro.cache?.enabled) {
 	Astro.cache.set(postsResult.cacheHint);
+	Astro.cache.set(allNotesResult.cacheHint);
 	Astro.cache.set(formatsResult.cacheHint);
 	Astro.cache.set(topicsResult.cacheHint);
 	if (glossaryRes.cacheHint) Astro.cache.set(glossaryRes.cacheHint);
@@ -56,7 +61,7 @@ const formats = formatsResult.data;
 const topics = topicsResult.data;
 
 const noteIndex = buildNoteIndex(
-	posts.map((p): WikiNoteRef => ({ slug: p.id, title: p.data.title })),
+	allNotesResult.entries.map((p): WikiNoteRef => ({ slug: p.id, title: p.data.title })),
 );
 const glossaryIndex = buildGlossaryIndex(
 	glossaryRes.entries.map(
