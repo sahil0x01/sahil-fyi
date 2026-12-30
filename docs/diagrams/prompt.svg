@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660">
+  <defs>
+    <filter id="sketch" x="-3%" y="-3%" width="106%" height="106%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" result="noise" seed="11"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <style>
+      .title { font-family: "Chalkboard SE", "Marker Felt", "Comic Sans MS", system-ui, sans-serif; font-size: 32px; font-weight: 700; fill: #1a1a1a; }
+      .label { font-family: "Chalkboard SE", "Comic Sans MS", system-ui, sans-serif; font-size: 19px; font-weight: 600; fill: #2b2b2b; }
+      .sub { font-family: "Chalkboard SE", "Comic Sans MS", system-ui, sans-serif; font-size: 16px; fill: #555555; }
+      .code { font-family: "JetBrains Mono", "SF Mono", Menlo, monospace; font-size: 16px; font-weight: 600; fill: #1a1a1a; }
+      .tag { font-family: "JetBrains Mono", "SF Mono", Menlo, monospace; font-size: 13px; font-weight: 700; fill: #333333; }
+      .box { stroke: #1e1e1e; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; filter: url(#sketch); }
+      .line { stroke: #1e1e1e; stroke-width: 2.2; fill: none; stroke-linecap: round; stroke-linejoin: round; filter: url(#sketch); }
+    </style>
+  </defs>
+
+  <!-- Canvas + dot grid -->
+  <rect width="1200" height="660" fill="#faf9f5"/>
+  <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+    <circle cx="2" cy="2" r="1" fill="#e4e2d9"/>
+  </pattern>
+  <rect width="1200" height="660" fill="url(#dots)"/>
+
+  <!-- Title -->
+  <text x="64" y="82" class="title">What Actually Goes Into a Prompt</text>
+  <path d="M 62 94 Q 310 89 585 93" class="line" stroke-width="2.4"/>
+
+  <!-- Left: What you type -->
+  <text x="175" y="170" text-anchor="middle" class="label">What you type</text>
+  <rect x="64" y="188" width="222" height="84" rx="14" fill="#ffffff" class="box"/>
+  <text x="175" y="237" text-anchor="middle" class="code">"Explain GPUs"</text>
+
+  <!-- Arrow right -->
+  <path d="M 298 230 Q 345 227 390 230" class="line"/>
+  <path d="M 380 222 L 392 230 L 380 238" class="line"/>
+  <text x="345" y="212" text-anchor="middle" class="sub">Chat Template</text>
+
+  <!-- Right: Actual Prompt Container -->
+  <text x="770" y="170" text-anchor="middle" class="label">The Actual Prompt Sent to the LLM</text>
+  <rect x="408" y="188" width="728" height="236" rx="16" fill="#ffffff" class="box"/>
+
+  <!-- 1. System block -->
+  <rect x="430" y="210" width="684" height="50" rx="10" fill="#fef3c7" class="box"/>
+  <text x="448" y="241" class="tag">SYSTEM</text>
+  <text x="530" y="241" class="code">"You are a concise systems engineer."</text>
+
+  <!-- 2. Chat history block -->
+  <rect x="430" y="274" width="684" height="50" rx="10" fill="#dbeafe" class="box"/>
+  <text x="448" y="305" class="tag">HISTORY</text>
+  <text x="530" y="305" class="code">User: "Hi"  ·  Assistant: "Hey! What are we building?"</text>
+
+  <!-- 3. User message + Assistant cue -->
+  <rect x="430" y="338" width="444" height="50" rx="10" fill="#dcfce7" class="box"/>
+  <text x="448" y="369" class="tag">USER</text>
+  <text x="530" y="369" class="code">"Explain GPUs"</text>
+
+  <rect x="888" y="338" width="226" height="50" rx="10" fill="#f3e8ff" class="box"/>
+  <text x="1001" y="369" text-anchor="middle" class="code">Assistant: _</text>
+
+  <!-- Arrow down from prompt box to bottom strip -->
+  <path d="M 770 432 Q 773 465 770 494" class="line"/>
+  <path d="M 762 484 L 770 496 L 778 484" class="line"/>
+  <text x="880" y="468" class="sub">Tokenized into 1 flat list</text>
+
+  <!-- Bottom strip: Flat token sequence -> LLM -->
+  <rect x="64" y="512" width="790" height="86" rx="14" fill="#ffffff" class="box"/>
+  <text x="90" y="548" class="label">1 Flat Sequence of Input Tokens (e.g. 42 tokens total)</text>
+  <text x="90" y="578" class="code">[151644, 8948, 198, ..., 151644, 872, 198, 840, 2941, ...]</text>
+
+  <!-- Arrow to LLM -->
+  <path d="M 866 555 Q 905 552 942 555" class="line"/>
+  <path d="M 932 547 L 944 555 L 932 563" class="line"/>
+
+  <!-- LLM Box -->
+  <rect x="956" y="512" width="180" height="86" rx="14" fill="#fef3c7" class="box"/>
+  <text x="1046" y="550" text-anchor="middle" class="label">LLM Prefill</text>
+  <text x="1046" y="576" text-anchor="middle" class="sub">reads all at once</text>
+</svg>

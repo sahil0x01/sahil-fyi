@@ -17,5 +17,6 @@ data.db-*
 .dev.vars
 .dev.vars.*
 
-# Private planning docs
-docs/tiny-inference-engine/
+# Private planning docs: only docs/diagrams/ is tracked
+docs/*
+!docs/diagrams/

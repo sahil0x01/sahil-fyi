@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660">
+  <defs>
+    <!-- Subtle paper grain / hand-drawn feel -->
+    <filter id="sketch" x="-2%" y="-2%" width="104%" height="104%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" result="noise" seed="7"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <marker id="arrow" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M 1 2 L 10 6 L 1 10" fill="none" stroke="#1e1e1e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      .title { font-family: "Chalkboard SE", "Marker Felt", "Comic Sans MS", system-ui, sans-serif; font-size: 32px; font-weight: 700; fill: #1a1a1a; }
+      .label { font-family: "Chalkboard SE", "Comic Sans MS", system-ui, sans-serif; font-size: 19px; font-weight: 600; fill: #333333; }
+      .sub { font-family: "Chalkboard SE", "Comic Sans MS", system-ui, sans-serif; font-size: 16px; fill: #555555; }
+      .code { font-family: "JetBrains Mono", "SF Mono", Menlo, monospace; font-size: 20px; font-weight: 600; fill: #1a1a1a; }
+      .code-sm { font-family: "JetBrains Mono", "SF Mono", Menlo, monospace; font-size: 18px; font-weight: 500; fill: #1a1a1a; }
+      .arrow-lbl { font-family: "Chalkboard SE", "Comic Sans MS", system-ui, sans-serif; font-size: 16px; fill: #444444; }
+      .box { stroke: #1e1e1e; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; filter: url(#sketch); }
+      .line { stroke: #1e1e1e; stroke-width: 2.2; fill: none; stroke-linecap: round; filter: url(#sketch); }
+    </style>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1200" height="660" fill="#faf9f5"/>
+
+  <!-- Subtle dot grid like tldraw/Excalidraw -->
+  <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+    <circle cx="2" cy="2" r="1" fill="#e4e2d9"/>
+  </pattern>
+  <rect width="1200" height="660" fill="url(#dots)"/>
+
+  <!-- Title + hand-drawn underline -->
+  <text x="64" y="84" class="title">How an LLM Reads Text: Tokens</text>
+  <path d="M 62 96 Q 280 91 535 95" class="line" stroke-width="2.4"/>
+
+  <!-- ===== TOP PIPELINE ===== -->
+
+  <!-- 1. Raw Text -->
+  <text x="155" y="196" text-anchor="middle" class="label">Raw Text</text>
+  <rect x="52" y="214" width="206" height="72" rx="12" fill="#ffffff" class="box"/>
+  <text x="155" y="258" text-anchor="middle" class="code">"unbelievable!"</text>
+
+  <!-- Arrow 1 -->
+  <path d="M 268 250 Q 305 247 340 250" class="line"/>
+  <path d="M 330 242 L 342 250 L 330 258" class="line"/>
+  <text x="304" y="232" text-anchor="middle" class="arrow-lbl">Tokenizer</text>
+
+  <!-- 2. Subword Pieces -->
+  <text x="518" y="196" text-anchor="middle" class="label">Subword Pieces</text>
+  <g transform="translate(352, 218)">
+    <rect x="0" y="0" width="58" height="62" rx="10" fill="#dbeafe" class="box"/>
+    <text x="29" y="38" text-anchor="middle" class="code">un</text>
+
+    <rect x="68" y="0" width="106" height="62" rx="10" fill="#dbeafe" class="box"/>
+    <text x="121" y="38" text-anchor="middle" class="code">believ</text>
+
+    <rect x="184" y="0" width="82" height="62" rx="10" fill="#dbeafe" class="box"/>
+    <text x="225" y="38" text-anchor="middle" class="code">able</text>
+
+    <rect x="276" y="0" width="44" height="62" rx="10" fill="#dbeafe" class="box"/>
+    <text x="298" y="38" text-anchor="middle" class="code">!</text>
+  </g>
+
+  <!-- Arrow 2 -->
+  <path d="M 684 250 Q 722 253 758 250" class="line"/>
+  <path d="M 748 242 L 760 250 L 748 258" class="line"/>
+  <text x="720" y="218" text-anchor="middle" class="arrow-lbl">Vocab</text>
+  <text x="720" y="237" text-anchor="middle" class="arrow-lbl">Lookup</text>
+
+  <!-- 3. Token IDs -->
+  <text x="896" y="196" text-anchor="middle" class="label">Token IDs (Integers)</text>
+  <g transform="translate(770, 218)">
+    <rect x="0" y="0" width="64" height="62" rx="10" fill="#dcfce7" class="box"/>
+    <text x="32" y="38" text-anchor="middle" class="code">359</text>
+
+    <rect x="74" y="0" width="76" height="62" rx="10" fill="#dcfce7" class="box"/>
+    <text x="112" y="38" text-anchor="middle" class="code">6667</text>
+
+    <rect x="160" y="0" width="64" height="62" rx="10" fill="#dcfce7" class="box"/>
+    <text x="192" y="38" text-anchor="middle" class="code">481</text>
+
+    <rect x="234" y="0" width="42" height="62" rx="10" fill="#dcfce7" class="box"/>
+    <text x="255" y="38" text-anchor="middle" class="code">0</text>
+  </g>
+
+  <!-- Arrow 3 -->
+  <path d="M 1052 250 Q 1064 248 1077 250" class="line"/>
+  <path d="M 1068 243 L 1078 250 L 1068 257" class="line"/>
+
+  <!-- 4. LLM -->
+  <rect x="1086" y="210" width="84" height="80" rx="12" fill="#fef3c7" class="box"/>
+  <text x="1128" y="246" text-anchor="middle" class="label" font-size="21">LLM</text>
+  <text x="1128" y="270" text-anchor="middle" class="sub" font-size="12">numbers</text>
+  <text x="1128" y="284" text-anchor="middle" class="sub" font-size="12">only!</text>
+
+  <!-- Divider -->
+  <line x1="64" y1="378" x2="1136" y2="378" stroke="#c8c5b8" stroke-width="2" stroke-dasharray="10 8"/>
+
+  <!-- ===== BOTTOM EXAMPLES ===== -->
+
+  <!-- Example 1 -->
+  <rect x="64" y="424" width="490" height="172" rx="14" fill="#ffffff" class="box"/>
+  <text x="90" y="462" class="label">1. Common word = 1 token</text>
+  <text x="90" y="514" class="code-sm">"hello"  →  ["hello"]  →  [15339]</text>
+  <text x="90" y="562" class="sub">Frequent words stay whole in the vocabulary.</text>
+
+  <!-- Example 2 -->
+  <rect x="610" y="424" width="526" height="172" rx="14" fill="#ffffff" class="box"/>
+  <text x="636" y="462" class="label">2. Spaces &amp; numbers split too!</text>
+  <text x="636" y="514" class="code-sm">" 2026"  →  [" ", "202", "6"]  →  [220, 17, 21]</text>
+  <text x="636" y="562" class="sub">"hello" and " hello" even get different token IDs.</text>
+</svg>
