@@ -36,7 +36,7 @@ const totalMins = orderedPosts.reduce(
 	0,
 );
 
-const origin = Astro.url.origin;
+const origin = (Astro.site ?? Astro.url).origin;
 const seriesJsonLd = {
 	"@type": "ItemList",
 	name: term.label,
@@ -56,6 +56,7 @@ const seriesJsonLd = {
 	title={`${term.label} — Series`}
 	description={term.description || `Read the ${term.label} series in order.`}
 	canonical={`${origin}/series/${term.slug}`}
+	robots={orderedPosts.length === 0 ? "noindex, follow" : undefined}
 	jsonLd={seriesJsonLd}
 >
 	<div class="trail-shell">

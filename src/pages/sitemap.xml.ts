@@ -10,8 +10,8 @@ export const GET: APIRoute = async ({ site, url }) => {
 			limit: 500,
 		}),
 		getEmDashCollection("glossary", { limit: 200 }).catch(() => ({ entries: [] })),
-		getTaxonomyTerms("tag", { includeCounts: false }).catch(() => []),
-		getTaxonomyTerms("series", { includeCounts: false }).catch(() => []),
+		getTaxonomyTerms("tag", { includeCounts: true }).catch(() => []),
+		getTaxonomyTerms("series", { includeCounts: true }).catch(() => []),
 	]);
 
 	const urls: { loc: string; lastmod?: string; priority: string }[] = [
@@ -31,6 +31,7 @@ export const GET: APIRoute = async ({ site, url }) => {
 	}
 
 	for (const s of seriesTerms) {
+		if ((s.count ?? 0) === 0) continue;
 		urls.push({
 			loc: `${origin}/series/${s.slug}`,
 			priority: "0.7",
@@ -47,6 +48,7 @@ export const GET: APIRoute = async ({ site, url }) => {
 	}
 
 	for (const tag of tags) {
+		if ((tag.count ?? 0) === 0) continue;
 		urls.push({
 			loc: `${origin}/tag/${tag.slug}`,
 			priority: "0.5",

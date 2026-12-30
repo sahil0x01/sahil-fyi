@@ -75,6 +75,12 @@ const menuItems =
 				{ label: "Projects", url: "/#projects", target: undefined },
 			];
 
+const currentPath = Astro.url.pathname.replace(/\/$/, "") || "/";
+const siteOrigin = (Astro.site ?? Astro.url).origin;
+const resolvedCanonical =
+	canonical || `${siteOrigin}${currentPath === "/" ? "/" : currentPath}`;
+const resolvedImage = image || `${siteOrigin}/og-default.png`;
+
 const pageCtx = createPublicPageContext({
 	Astro,
 	kind: content ? "content" : "custom",
@@ -82,15 +88,13 @@ const pageCtx = createPublicPageContext({
 	title: fullTitle,
 	pageTitle: pageTitle ?? title,
 	description: description ?? siteTagline,
-	canonical,
-	image,
+	canonical: resolvedCanonical,
+	image: resolvedImage,
 	content,
-	seo: { ogImage: image, robots },
+	seo: { ogImage: resolvedImage, robots },
 	articleMeta: { publishedTime, modifiedTime, author },
 	siteName: displaySiteName,
 });
-
-const currentPath = Astro.url.pathname.replace(/\/$/, "") || "/";
 
 function isNavCurrent(url: string): "page" | "true" | undefined {
 	if (url.startsWith("/#") || url.startsWith("#")) return undefined;

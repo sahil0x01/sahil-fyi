@@ -48,11 +48,15 @@ const entries = posts.map((post) => ({
 	tags: (tagsByEntry.get(post.data.id) ?? []).filter((t) => t.slug !== term.slug),
 	readMins: getReadingTime(post.data.content),
 }));
+
+const origin = (Astro.site ?? Astro.url).origin;
 ---
 
 <Base
 	title={`#${term.slug} — Notes`}
 	description={`All notes tagged #${term.slug}.`}
+	canonical={`${origin}/tag/${term.slug}`}
+	robots={entries.length === 0 || cursor ? "noindex, follow" : undefined}
 >
 	<header class="band topic-head dot-grid">
 		<div class="wrap topic-head__row">

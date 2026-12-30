@@ -6,6 +6,7 @@ import emdash from "emdash/astro";
 import { Features } from "lightningcss";
 
 export default defineConfig({
+	site: "https://sahil.fyi",
 	output: "server",
 	adapter: cloudflare(),
 	image: {

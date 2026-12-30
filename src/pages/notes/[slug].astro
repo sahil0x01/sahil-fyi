@@ -17,6 +17,7 @@ import NewsletterBox from "../../components/NewsletterBox.astro";
 import BackLink from "../../components/BackLink.astro";
 import { formatDate } from "../../utils/locale";
 import { getReadingTime } from "../../utils/reading-time";
+import { hasMathInPortableText } from "../../utils/math";
 import { resolveBlogSiteIdentity } from "../../utils/site-identity";
 import { sortSeriesPosts } from "../../utils/series";
 import {
@@ -65,15 +66,22 @@ function getImageUrl(img: unknown): string | undefined {
 	return undefined;
 }
 
+const origin = (Astro.site ?? Astro.url).origin;
 const featuredImageUrl = getImageUrl(post.data.featured_image);
 const { siteTitle } = resolveBlogSiteIdentity(await getSiteSettings());
 
 const seo = getSeoMeta(post, {
 	siteTitle,
-	siteUrl: Astro.url.origin,
+	siteUrl: origin,
 	path: Astro.url.pathname.replace(/\/$/, ""),
 	defaultOgImage: featuredImageUrl,
 });
+
+const noteTitle =
+	seo.title && seo.title !== `${post.data.title} | ${siteTitle}`
+		? seo.title
+		: `${post.data.title} — sahil.fyi`;
+const enableMath = hasMathInPortableText(post.data.content);
 
 const readingTime = getReadingTime(post.data.content);
 const tags = post.data.terms?.tag ?? [];
@@ -165,7 +173,6 @@ const hasHeadings = (post.data.content ?? []).some(
 		"style" in block &&
 		(block.style === "h2" || block.style === "h3"),
 );
-const origin = Astro.url.origin;
 const noteUrl = `${origin}/notes/${post.id}`;
 const noteJsonLd = [
 	{
@@ -196,7 +203,7 @@ const noteJsonLd = [
 ---
 
 <Base
-	title={seo.title}
+	title={noteTitle}
 	pageTitle={seo.ogTitle}
 	description={seo.description}
 	image={seo.ogImage}
@@ -205,10 +212,11 @@ const noteJsonLd = [
 	type="article"
 	publishedTime={publishedAt?.toISOString() ?? null}
 	modifiedTime={post.data.updatedAt.toISOString()}
+	author="Sahil"
 	content={{ collection: "posts", id: post.data.id, slug }}
 	markdownAltUrl={`/notes/${post.id}.md`}
 	jsonLd={noteJsonLd}
-	enableMath
+	enableMath={enableMath}
 >
 	<div class="read-progress" aria-hidden="true">
 		<div class="read-progress__fill" data-read-progress></div>

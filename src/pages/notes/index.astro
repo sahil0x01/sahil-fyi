@@ -12,6 +12,7 @@ import GlossaryLink from "../../components/GlossaryLink.astro";
 import NewsletterBox from "../../components/NewsletterBox.astro";
 import { formatDate } from "../../utils/locale";
 import { getReadingTime } from "../../utils/reading-time";
+import { hasMathInPortableText } from "../../utils/math";
 import {
 	buildGlossaryIndex,
 	buildNoteIndex,
@@ -105,12 +106,27 @@ function pageUrl(next?: string) {
 	const qs = params.toString();
 	return qs ? `/notes?${qs}` : "/notes";
 }
+
+const origin = (Astro.site ?? Astro.url).origin;
+const enableMath = streamEntries.some(
+	({ isInline, post }) => isInline && hasMathInPortableText(post.data.content),
+);
+const notesJsonLd = {
+	"@type": "CollectionPage",
+	name: "Notes — sahil.fyi",
+	url: `${origin}/notes`,
+	description:
+		"Daily atomic notes, TILs, lab experiments, and hands-on essays on systems, inference, GPUs, math, and programming languages.",
+};
 ---
 
 <Base
 	title={activeFormat ? `Notes · ${activeFormat}` : "Notes"}
-	description="Daily notes, TILs, lab experiments, and essays on programming languages, models, GPUs, inference, math, and systems."
-	enableMath
+	description="Daily atomic notes, TILs, lab experiments, and hands-on essays on systems, inference, GPUs, math, and programming languages."
+	canonical={`${origin}/notes`}
+	robots={cursor || activeFormat ? "noindex, follow" : undefined}
+	jsonLd={notesJsonLd}
+	enableMath={enableMath}
 >
 	<div class="notes-shell">
 		<!-- Slim, compact pixel-ruled header + filter bar -->
