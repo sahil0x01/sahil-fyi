@@ -1,5 +1,5 @@
 ---
-import { getMenuWithCacheHint, getSiteSettingsWithCacheHint } from "emdash";
+import { getSiteSettingsWithCacheHint } from "emdash";
 import {
 	EmDashHead,
 	EmDashBodyStart,
@@ -46,13 +46,9 @@ const {
 	markdownAltUrl,
 } = Astro.props;
 
-const [settingsResult, menuResult] = await Promise.all([
-	getSiteSettingsWithCacheHint(),
-	getMenuWithCacheHint("primary"),
-]);
+const settingsResult = await getSiteSettingsWithCacheHint();
 if (Astro.cache?.enabled) {
 	Astro.cache.set(settingsResult.cacheHint);
-	Astro.cache.set(menuResult.cacheHint);
 }
 
 const { siteTitle, siteTagline } = resolveBlogSiteIdentity(settingsResult.data);
@@ -64,16 +60,13 @@ const titleIncludesSiteName =
 	title.includes("sahil.fyi");
 const fullTitle = titleIncludesSiteName ? title : `${title} — sahil.fyi`;
 
-const rawMenuItems = menuResult.data?.items ?? [];
-const menuItems =
-	rawMenuItems.length > 0
-		? rawMenuItems
-		: [
-				{ label: "Home", url: "/", target: undefined },
-				{ label: "Notes", url: "/notes", target: undefined },
-				{ label: "Glossary", url: "/glossary", target: undefined },
-				{ label: "Projects", url: "/#projects", target: undefined },
-			];
+const navItems = [
+	{ idx: "01", label: "home", url: "/" },
+	{ idx: "02", label: "notes", url: "/notes" },
+	{ idx: "03", label: "glossary", url: "/glossary" },
+	{ idx: "04", label: "series", url: "/series" },
+	{ idx: "05", label: "projects", url: "/#projects" },
+];
 
 const currentPath = Astro.url.pathname.replace(/\/$/, "") || "/";
 const siteOrigin = (Astro.site ?? Astro.url).origin;
@@ -178,29 +171,58 @@ const year = new Date().getFullYear();
 		<EmDashBodyStart page={pageCtx} />
 		<a href="#main" class="skip-link">Skip to content</a>
 
-		<header class="mast">
-			<div class="wrap mast__inner">
-				<a href="/" class="mast__brand" aria-label="sahil.fyi home">
-					<span class="brand-px" aria-hidden="true">S</span>
-					<span class="brand-word">sahil.fyi</span>
+		<div class="shell">
+			<!-- Mobile compact bar -->
+			<header class="m-bar">
+				<a href="/" class="brand">
+					<span class="brand__dot" aria-hidden="true"></span>
+					<span class="brand__name">sahil.fyi</span>
 				</a>
+				<nav class="m-nav" aria-label="Mobile navigation">
+					<a href="/notes" aria-current={isNavCurrent("/notes")}>notes</a>
+					<a href="/glossary" aria-current={isNavCurrent("/glossary")}>glossary</a>
+					<a href="/series" aria-current={isNavCurrent("/series")}>series</a>
+				</nav>
+				<div class="m-actions">
+					<button type="button" class="rail-icon" data-open-search aria-label="Search">
+						<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+					</button>
+					<button type="button" class="rail-icon" data-theme-cycle aria-label="Toggle theme">
+						<svg class="theme-ico--sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></svg>
+						<svg class="theme-ico--moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
+					</button>
+				</div>
+			</header>
 
-				<nav class="mast__nav" aria-label="Primary">
+			<!-- Desktop Persistent Left Rail -->
+			<aside class="rail" aria-label="Site navigation">
+				<div class="rail__top">
+					<a href="/" class="brand">
+						<span class="brand__dot" aria-hidden="true"></span>
+						<span class="brand__name">sahil.fyi</span>
+					</a>
+					<a
+						href="https://prefill.here"
+						target="_blank"
+						rel="noopener noreferrer"
+						class="rail__status"
+					>
+						building prefill.here
+					</a>
+				</div>
+
+				<nav class="rail__nav" aria-label="Primary">
 					<ul>
 						{
-							menuItems.map((item) => (
+							navItems.map((item) => (
 								<li>
 									<a
 										href={item.url}
-										target={item.target}
-										rel={
-											item.target === "_blank"
-												? "noopener noreferrer"
-												: undefined
-										}
+										class="rail__link"
 										aria-current={isNavCurrent(item.url)}
 									>
-										{item.label}
+										<span class="rail__idx">{item.idx}</span>
+										<span class="rail__label">{item.label}</span>
 									</a>
 								</li>
 							))
@@ -208,169 +230,95 @@ const year = new Date().getFullYear();
 					</ul>
 				</nav>
 
-				<div class="mast__actions">
-					<button
-						type="button"
-						class="mast-search-trigger"
-						data-open-search
-						aria-label="Search notes"
-					>
-						<svg
-							width="14"
-							height="14"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2"
-							aria-hidden="true"
-						>
-							<circle cx="11" cy="11" r="7"></circle>
-							<path d="m20 20-3.5-3.5"></path>
-						</svg>
-						<span class="mast-search-trigger__label">Search</span>
+				<div class="rail__tools">
+					<button type="button" class="tool-btn" data-open-search>
+						<span>search</span>
 						<kbd>⌘K</kbd>
 					</button>
-
-					<a
-						href="https://github.com/sponsors/sahil0x01"
-						target="_blank"
-						rel="noopener noreferrer"
-						class="sponsor-btn"
-						aria-label="Sponsor Sahil on GitHub"
-					>
-						<svg
-							width="13"
-							height="13"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2"
-							aria-hidden="true"
-						>
-							<path d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6.5 5.5 5.5 0 0 1 21.5 12C19 16.5 12 21 12 21Z"></path>
-						</svg>
-						<span class="sponsor-btn__label">Sponsor</span>
-					</a>
-
-					<button
-						type="button"
-						class="theme-toggle"
-						data-theme-cycle
-						aria-label="Toggle color theme"
-						title="Switch theme (Auto / Light / Dark)"
-					>
-						<span class="theme-toggle__dot" aria-hidden="true"></span>
-						<span class="theme-toggle__label" data-theme-label>Auto</span>
+					<button type="button" class="tool-btn" data-shot-toggle>
+						<span>shot frame</span>
+						<kbd>S</kbd>
+					</button>
+					<button type="button" class="tool-btn" data-theme-cycle>
+						<span data-theme-label>theme: auto</span>
+						<kbd>T</kbd>
 					</button>
 				</div>
+
+				<div class="rail__foot">
+					<div class="rail__ext">
+						<a href="https://github.com/sahil0x01" target="_blank" rel="noopener noreferrer">github</a>
+						<a href="https://x.com/sahil0x01" target="_blank" rel="noopener noreferrer">x</a>
+						<a href="/rss.xml">rss</a>
+						<a href="mailto:hi@sahil.fyi">mail</a>
+					</div>
+					<span class="rail__copy">© {year} Sahil</span>
+				</div>
+			</aside>
+
+			<!-- Main Workspace -->
+			<div class="stage">
+				<main id="main" tabindex="-1">
+					<slot />
+				</main>
 			</div>
-		</header>
+		</div>
 
-		<main id="main" tabindex="-1">
-			<slot />
-		</main>
+		<!-- Shot Mode Floating Exit Pill (auto-fades unless hovered) -->
+		<button type="button" class="shot-exit" data-shot-toggle aria-label="Exit shot frame">
+			exit shot frame <kbd>esc</kbd>
+		</button>
 
-		<footer class="band band--ink site-footer">
-			<div class="wrap">
-				<div class="footer-grid">
-					<div class="footer-col footer-col--brand">
-						<a href="/" class="mast__brand">
-							<span class="brand-px brand-px--inv" aria-hidden="true">S</span>
-							<span class="brand-word">sahil.fyi</span>
-						</a>
-						<p class="footer-bio">
-							Open source software in TypeScript &amp; Rust. Daily notes on
-							models, inference, GPUs, math, and systems.
-						</p>
-						<p class="footer-status">
-							<span>Building prefill.here</span>
-						</p>
-					</div>
-
-					<div class="footer-col">
-						<p class="mono-label footer-heading">Site</p>
-						<ul class="footer-links">
-							<li><a href="/">Home</a></li>
-							<li><a href="/notes">Notes</a></li>
-							<li><a href="/glossary">Glossary</a></li>
-							<li><a href="/#projects">Projects</a></li>
-							<li><a href="/search">Search</a></li>
-							<li><a href="/rss.xml">RSS Feed</a></li>
-						</ul>
-					</div>
-
-					<div class="footer-col">
-						<p class="mono-label footer-heading">Elsewhere</p>
-						<ul class="footer-links">
-							<li>
-								<a href="https://prefill.here" target="_blank" rel="noopener noreferrer">
-									prefill.here ↗
-								</a>
-							</li>
-							<li>
-								<a href="https://github.com/sahil0x01" target="_blank" rel="noopener noreferrer">
-									GitHub ↗
-								</a>
-							</li>
-							<li>
-								<a href="https://x.com/sahil0x01" target="_blank" rel="noopener noreferrer">
-									X / Twitter ↗
-								</a>
-							</li>
-							<li>
-								<a href="mailto:hi@sahil.fyi">hi@sahil.fyi</a>
-							</li>
-						</ul>
-					</div>
+		<!-- Command Palette -->
+		<dialog class="cmd-dialog" id="search-dialog" aria-label="Command palette">
+			<div class="cmd-box">
+				<div class="cmd-head">
+					<span class="cmd-head__title">command palette</span>
+					<button type="button" class="cmd-close" data-close-search>esc</button>
 				</div>
-
-				<div class="footer-bottom">
-					<span>© {year} Sahil · sahil.fyi</span>
-					<span>
-						Hosted on Cloudflare Workers · Powered by{" "}
-						<a href="https://emdashcms.com" target="_blank" rel="noopener noreferrer">
-							EmDash
-						</a>
-					</span>
-				</div>
-			</div>
-		</footer>
-
-		<!-- Command-K Search Dialog -->
-		<dialog class="search-dialog" id="search-dialog" aria-label="Search notes">
-			<div class="search-dialog__box hard-card">
-				<div class="search-dialog__head">
-					<span class="mono-label">Search Notes</span>
-					<button
-						type="button"
-						class="search-dialog__close"
-						data-close-search
-						aria-label="Close search"
-					>
-						ESC
-					</button>
-				</div>
-				<div class="search-dialog__body">
+				<div class="cmd-body">
 					<LiveSearch
-						placeholder="Search titles, topics, concepts..."
+						placeholder="Search notes, terms, concepts..."
 						class="cmd-search"
 						inputClass="cmd-search__input"
 						resultsClass="cmd-search__results"
 						resultClass="cmd-search__result"
 						collections={["posts", "pages"]}
 					/>
-					<div class="search-dialog__foot">
-						<a href="/search" class="mono-label">Open full search page →</a>
-						<span class="mono-label">⌘K to toggle</span>
+					<div class="cmd-foot">
+						<div class="cmd-hints">
+							<span><kbd>g</kbd><kbd>h</kbd> home</span>
+							<span><kbd>g</kbd><kbd>n</kbd> notes</span>
+							<span><kbd>g</kbd><kbd>g</kbd> glossary</span>
+							<span><kbd>s</kbd> shot</span>
+							<span><kbd>t</kbd> theme</span>
+						</div>
+						<a href="/search" class="cmd-foot__link">full search</a>
 					</div>
 				</div>
 			</div>
 		</dialog>
 
+		<div class="site-toast" id="site-toast" role="status" aria-live="polite"></div>
+
 		<script>
-			// Theme switcher (cycles system -> light -> dark)
+			// Toast
+			const toastEl = document.getElementById("site-toast");
+			let toastTimer = 0;
+			function showToast(message: string) {
+				if (!toastEl) return;
+				toastEl.textContent = message;
+				toastEl.classList.add("is-visible");
+				window.clearTimeout(toastTimer);
+				toastTimer = window.setTimeout(() => {
+					toastEl.classList.remove("is-visible");
+				}, 1800);
+			}
+			(window as unknown as { showToast: (m: string) => void }).showToast = showToast;
+
+			// Theme switcher
 			const root = document.documentElement;
-			const cycleBtn = document.querySelector<HTMLButtonElement>("[data-theme-cycle]");
+			const cycleBtns = document.querySelectorAll<HTMLButtonElement>("[data-theme-cycle]");
 			const labelEl = document.querySelector<HTMLElement>("[data-theme-label]");
 
 			function getStoredTheme(): "system" | "light" | "dark" {
@@ -382,7 +330,7 @@ const year = new Date().getFullYear();
 				return "system";
 			}
 
-			function applyTheme(theme: "system" | "light" | "dark") {
+			function applyTheme(theme: "system" | "light" | "dark", announce = false) {
 				const secure = location.protocol === "https:" ? "; Secure" : "";
 				if (theme === "system") {
 					document.cookie = `theme=; path=/; max-age=0; SameSite=Lax${secure}`;
@@ -392,22 +340,41 @@ const year = new Date().getFullYear();
 					root.classList.remove("light", "dark");
 					root.classList.add(theme);
 				}
-				if (labelEl) {
-					labelEl.textContent =
-						theme === "system" ? "Auto" : theme === "light" ? "Light" : "Dark";
-				}
+				const label = theme === "system" ? "auto" : theme;
+				if (labelEl) labelEl.textContent = `theme: ${label}`;
+				if (announce) showToast(`theme: ${label}`);
 			}
 
 			applyTheme(getStoredTheme());
 
-			cycleBtn?.addEventListener("click", () => {
+			function cycleTheme() {
 				const curr = getStoredTheme();
 				const next =
 					curr === "system" ? "dark" : curr === "dark" ? "light" : "system";
-				applyTheme(next);
+				applyTheme(next, true);
+			}
+
+			cycleBtns.forEach((btn) => btn.addEventListener("click", cycleTheme));
+
+			// Shot Mode (clean screenshot frame)
+			function toggleShotMode(force?: boolean) {
+				const isOn =
+					typeof force === "boolean"
+						? force
+						: root.dataset.shot !== "true";
+				if (isOn) {
+					root.dataset.shot = "true";
+					showToast("shot frame on — press esc to exit");
+				} else {
+					delete root.dataset.shot;
+				}
+			}
+
+			document.querySelectorAll<HTMLButtonElement>("[data-shot-toggle]").forEach((btn) => {
+				btn.addEventListener("click", () => toggleShotMode());
 			});
 
-			// Command-K Search Dialog
+			// Command Palette
 			const dialog = document.getElementById("search-dialog") as HTMLDialogElement | null;
 			const openBtns = document.querySelectorAll("[data-open-search]");
 			const closeBtn = document.querySelector("[data-close-search]");
@@ -425,15 +392,64 @@ const year = new Date().getFullYear();
 				if (e.target === dialog) dialog.close();
 			});
 
+			// Keyboard-first navigation
+			let chordG = false;
+			let chordTimer = 0;
+
 			document.addEventListener("keydown", (e) => {
+				const target = e.target as HTMLElement | null;
+				const isEditing =
+					target &&
+					(target.tagName === "INPUT" ||
+						target.tagName === "TEXTAREA" ||
+						target.isContentEditable);
+
 				if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
 					e.preventDefault();
 					if (dialog?.open) dialog.close();
 					else openSearch();
+					return;
+				}
+
+				if (e.key === "Escape" && root.dataset.shot === "true" && !dialog?.open) {
+					toggleShotMode(false);
+					return;
+				}
+
+				if (isEditing || e.metaKey || e.ctrlKey || e.altKey) return;
+
+				const key = e.key.toLowerCase();
+				if (key === "/") {
+					e.preventDefault();
+					openSearch();
+					return;
+				}
+				if (key === "s" && !chordG) {
+					toggleShotMode();
+					return;
+				}
+				if (key === "t" && !chordG) {
+					cycleTheme();
+					return;
+				}
+				if (key === "g" && !chordG) {
+					chordG = true;
+					window.clearTimeout(chordTimer);
+					chordTimer = window.setTimeout(() => {
+						chordG = false;
+					}, 900);
+					return;
+				}
+				if (chordG) {
+					chordG = false;
+					window.clearTimeout(chordTimer);
+					if (key === "h") window.location.href = "/";
+					else if (key === "n") window.location.href = "/notes";
+					else if (key === "g") window.location.href = "/glossary";
 				}
 			});
 
-			// Copy button handler for Shiki CodeBlock
+			// Copy button handler for CodeBlock
 			document.querySelectorAll<HTMLButtonElement>("[data-copy-code]").forEach((btn) => {
 				btn.addEventListener("click", async () => {
 					const block = btn.closest(".code-block");
@@ -443,13 +459,14 @@ const year = new Date().getFullYear();
 					try {
 						await navigator.clipboard.writeText(codeEl.textContent || "");
 						btn.dataset.copied = "true";
-						if (labelEl) labelEl.textContent = "Copied";
+						if (labelEl) labelEl.textContent = "copied";
+						showToast("code copied");
 						setTimeout(() => {
 							delete btn.dataset.copied;
-							if (labelEl) labelEl.textContent = "Copy";
+							if (labelEl) labelEl.textContent = "copy";
 						}, 1600);
 					} catch {
-						if (labelEl) labelEl.textContent = "Failed";
+						if (labelEl) labelEl.textContent = "failed";
 					}
 				});
 			});
@@ -500,351 +517,435 @@ const year = new Date().getFullYear();
 </html>
 
 <style>
-	/* Masthead */
-	.mast {
+	/* Split-Chrome Workbench Shell */
+	.shell {
+		min-height: 100vh;
+		display: grid;
+		grid-template-columns: var(--rail-w) minmax(0, 1fr);
+		transition: grid-template-columns var(--dur-base) var(--ease-spring);
+	}
+
+	.rail {
 		position: sticky;
 		top: 0;
-		z-index: 50;
-		height: var(--mast-h);
-		background: var(--paper);
+		height: 100vh;
+		display: flex;
+		flex-direction: column;
+		padding: 20px 14px 16px;
+		background: var(--surface);
+		border-right: 1px solid var(--hair);
+		overflow-y: auto;
+	}
+
+	.rail__top {
+		padding: 0 6px 16px;
 		border-bottom: 1px solid var(--hair);
 	}
 
-	.mast__inner {
-		height: 100%;
-		display: grid;
-		grid-template-columns: auto 1fr auto;
-		align-items: center;
-		gap: 20px;
-	}
-
-	.mast__brand {
+	.brand {
 		display: inline-flex;
 		align-items: center;
-		gap: 10px;
-		font-weight: 640;
-		font-size: 16px;
-		letter-spacing: -0.025em;
-	}
-
-	.brand-px {
-		display: inline-grid;
-		place-items: center;
-		width: 24px;
-		height: 24px;
-		background: var(--ink);
-		color: var(--paper);
+		gap: 8px;
 		font-family: var(--mono);
-		font-size: 13px;
+		font-size: 13.5px;
 		font-weight: 600;
-		clip-path: var(--notch-sm);
+		letter-spacing: -0.02em;
+		color: var(--ink);
 	}
 
-	.brand-px--inv {
-		background: #ffffff;
-		color: #000000;
+	.brand__dot {
+		width: 7px;
+		height: 7px;
+		border-radius: 999px;
+		background: var(--accent);
+		box-shadow: 0 0 0 3px var(--accent-soft);
 	}
 
-	.mast__nav ul {
+	.rail__status {
+		display: block;
+		margin-top: 7px;
+		font-family: var(--mono);
+		font-size: 11px;
+		color: var(--subtle);
+		transition: color var(--dur-fast) var(--ease-out);
+	}
+
+	.rail__status:hover {
+		color: var(--accent);
+	}
+
+	.rail__nav {
+		padding: 14px 0;
+		flex: 1;
+	}
+
+	.rail__nav ul {
 		list-style: none;
 		margin: 0;
 		padding: 0;
+		display: grid;
+		gap: 2px;
+	}
+
+	.rail__link {
+		position: relative;
 		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 24px;
-	}
-
-	.mast__nav a {
-		font-size: 14px;
-		font-weight: 460;
-		color: var(--muted);
-		padding: 6px 2px;
-		border-bottom: 2px solid transparent;
-		transition: color 120ms ease, border-color 120ms ease;
-	}
-
-	.mast__nav a:hover {
-		color: var(--ink);
-	}
-
-	.mast__nav a[aria-current="page"],
-	.mast__nav a[aria-current="true"] {
-		color: var(--ink);
-		font-weight: 560;
-		border-bottom-color: var(--ink);
-	}
-
-	.mast__actions {
-		display: flex;
-		align-items: center;
+		align-items: baseline;
 		gap: 10px;
-	}
-
-	.mast-search-trigger {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		height: 32px;
-		padding: 0 10px;
-		border: 1px solid var(--hair);
-		background: var(--side);
-		color: var(--muted);
-		font-family: var(--sans);
-		font-size: 13px;
-		cursor: pointer;
-		transition: border-color 120ms ease, color 120ms ease;
-	}
-
-	.mast-search-trigger:hover {
-		border-color: var(--ink);
-		color: var(--ink);
-	}
-
-	.sponsor-btn {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		height: 32px;
-		padding: 0 10px;
-		border: 1px solid var(--hair);
-		background: transparent;
-		color: var(--ink);
+		padding: 7px 10px;
+		border-radius: var(--r-md);
 		font-family: var(--mono);
-		font-size: 11.5px;
-		transition: border-color 120ms ease, background-color 120ms ease;
+		font-size: 12.5px;
+		color: var(--muted);
+		transition:
+			background-color var(--dur-fast) var(--ease-out),
+			color var(--dur-fast) var(--ease-out);
 	}
 
-	.sponsor-btn svg {
-		color: var(--live);
-		flex-shrink: 0;
-	}
-
-	.sponsor-btn:hover {
-		border-color: var(--ink);
+	.rail__link:hover {
 		background: var(--hover-bg);
+		color: var(--ink);
 	}
 
-	.sponsor-btn:hover svg {
-		fill: var(--live);
+	.rail__link[aria-current="page"],
+	.rail__link[aria-current="true"] {
+		background: var(--accent-soft);
+		color: var(--ink);
+		font-weight: 550;
 	}
 
-	.theme-toggle {
-		display: inline-flex;
+	.rail__link[aria-current="page"] .rail__idx,
+	.rail__link[aria-current="true"] .rail__idx {
+		color: var(--accent);
+	}
+
+	.rail__idx {
+		font-size: 10.5px;
+		color: var(--subtle);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.rail__tools {
+		display: grid;
+		gap: 4px;
+		padding: 12px 0;
+		border-top: 1px solid var(--hair);
+	}
+
+	.tool-btn {
+		display: flex;
 		align-items: center;
-		gap: 6px;
-		height: 32px;
-		padding: 0 10px;
-		border: 1px solid var(--hair);
+		justify-content: space-between;
+		width: 100%;
+		height: 30px;
+		padding: 0 9px;
+		border-radius: var(--r-md);
+		border: 1px solid transparent;
 		background: transparent;
 		color: var(--muted);
 		font-family: var(--mono);
 		font-size: 11.5px;
 		cursor: pointer;
-		transition: border-color 120ms ease, color 120ms ease;
+		transition:
+			background-color var(--dur-fast) var(--ease-out),
+			border-color var(--dur-fast) var(--ease-out),
+			color var(--dur-fast) var(--ease-out);
 	}
 
-	.theme-toggle:hover {
-		border-color: var(--ink);
+	.tool-btn:hover {
+		background: var(--hover-bg);
+		border-color: var(--hair);
 		color: var(--ink);
 	}
 
-	.theme-toggle__dot {
-		width: 8px;
-		height: 8px;
-		background: var(--ink);
-	}
-
-	/* Footer */
-	.site-footer {
-		padding: clamp(3.5rem, 6vw, 5rem) 0 2rem;
-	}
-
-	.footer-grid {
+	.rail__foot {
+		padding: 12px 6px 0;
+		border-top: 1px solid var(--hair);
 		display: grid;
-		grid-template-columns: 1.5fr 1fr 1fr;
-		gap: 40px;
-		padding-bottom: 40px;
-		border-bottom: 1px solid var(--hair);
-	}
-
-	.footer-bio {
-		margin: 14px 0 16px;
-		color: var(--muted);
-		font-size: 14.5px;
-		max-width: 38ch;
-		line-height: 1.6;
-	}
-
-	.footer-status {
-		display: inline-flex;
-		align-items: center;
 		gap: 8px;
-		margin: 0;
 		font-family: var(--mono);
-		font-size: 12px;
-		color: var(--ink);
+		font-size: 11px;
 	}
 
-	.footer-heading {
-		margin: 0 0 14px;
-	}
-
-	.footer-links {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: grid;
-		gap: 9px;
-		font-size: 14.5px;
-	}
-
-	.footer-links a {
-		color: var(--muted);
-		transition: color 120ms ease;
-	}
-
-	.footer-links a:hover {
-		color: var(--ink);
-	}
-
-	.footer-bottom {
-		padding-top: 20px;
+	.rail__ext {
 		display: flex;
 		flex-wrap: wrap;
-		justify-content: space-between;
-		gap: 10px 24px;
-		font-family: var(--mono);
-		font-size: 12px;
+		gap: 6px 12px;
 		color: var(--muted);
 	}
 
-	.footer-bottom a {
-		color: var(--ink);
-		text-decoration: underline;
-		text-underline-offset: 3px;
+	.rail__ext a:hover {
+		color: var(--accent);
 	}
 
-	/* Command-K Dialog */
-	.search-dialog {
+	.rail__copy {
+		color: var(--subtle);
+	}
+
+	.stage {
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.stage main {
+		flex: 1;
+	}
+
+	/* Mobile bar (hidden on desktop) */
+	.m-bar {
+		display: none;
+	}
+
+	.rail-icon {
+		display: inline-grid;
+		place-items: center;
+		width: 30px;
+		height: 30px;
+		border-radius: var(--r-md);
+		border: 1px solid var(--hair);
+		background: transparent;
+		color: var(--muted);
+		cursor: pointer;
+	}
+
+	.theme-ico--sun { display: none; }
+	.theme-ico--moon { display: block; }
+
+	@media (prefers-color-scheme: dark) {
+		:global(:root:not(.light)) .theme-ico--sun { display: block; }
+		:global(:root:not(.light)) .theme-ico--moon { display: none; }
+	}
+	:global(:root.dark) .theme-ico--sun { display: block; }
+	:global(:root.dark) .theme-ico--moon { display: none; }
+
+	/* Shot Frame Mode — strips all navigation chrome for clean screenshots */
+	:global(:root[data-shot="true"]) .shell {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	:global(:root[data-shot="true"]) .rail,
+	:global(:root[data-shot="true"]) .m-bar {
+		display: none !important;
+	}
+
+	:global(:root[data-shot="true"]) .stage {
+		max-width: 980px;
+		width: 100%;
+		margin: 0 auto;
+	}
+
+	.shot-exit {
+		position: fixed;
+		right: 16px;
+		top: 16px;
+		z-index: 130;
+		display: none;
+		align-items: center;
+		gap: 8px;
+		height: 30px;
+		padding: 0 11px;
+		border-radius: 999px;
+		border: 1px solid var(--hair-strong);
+		background: var(--surface);
+		color: var(--muted);
+		font-family: var(--mono);
+		font-size: 11px;
+		cursor: pointer;
+		opacity: 0.35;
+		transition: opacity var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+	}
+
+	.shot-exit:hover {
+		opacity: 1;
+		color: var(--ink);
+	}
+
+	:global(:root[data-shot="true"]) .shot-exit {
+		display: inline-flex;
+	}
+
+	/* Command Palette */
+	.cmd-dialog {
 		padding: 0;
 		border: 0;
 		background: transparent;
-		max-width: 580px;
+		max-width: 540px;
 		width: calc(100% - 32px);
-		margin-top: 12vh;
+		margin-top: 13vh;
 		overflow: visible;
 	}
 
-	.search-dialog::backdrop {
-		background: rgba(11, 11, 11, 0.55);
+	.cmd-dialog::backdrop {
+		background: rgba(8, 10, 15, 0.55);
+		backdrop-filter: blur(5px);
 	}
 
-	.search-dialog__box {
-		background: var(--paper);
+	.cmd-dialog[open] .cmd-box {
+		animation: cmdIn 180ms var(--ease-spring) both;
+	}
+
+	@keyframes cmdIn {
+		from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+		to { opacity: 1; transform: translateY(0) scale(1); }
+	}
+
+	.cmd-box {
+		border-radius: var(--r-lg);
+		border: 1px solid var(--hair-strong);
+		background: var(--surface);
 		color: var(--ink);
+		box-shadow: 0 24px 60px var(--shadow);
+		overflow: hidden;
 	}
 
-	.search-dialog__head {
+	.cmd-head {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding: 12px 16px;
+		padding: 10px 14px;
 		border-bottom: 1px solid var(--hair);
 		background: var(--side);
 	}
 
-	.search-dialog__close {
+	.cmd-head__title {
 		font-family: var(--mono);
 		font-size: 11px;
-		padding: 3px 7px;
-		border: 1px solid var(--hair);
-		background: var(--paper);
+		color: var(--muted);
+	}
+
+	.cmd-close {
+		font-family: var(--mono);
+		font-size: 10.5px;
+		padding: 2px 6px;
+		border-radius: 4px;
+		border: 1px solid var(--hair-strong);
+		background: var(--surface);
 		color: var(--muted);
 		cursor: pointer;
 	}
 
-	.search-dialog__close:hover {
-		border-color: var(--ink);
-		color: var(--ink);
+	.cmd-body {
+		padding: 12px 14px;
 	}
 
-	.search-dialog__body {
-		padding: 14px 16px;
-	}
-
-	.search-dialog__body :global(.cmd-search),
-	.search-dialog__body :global(.cmd-search > *),
-	.search-dialog__body :global(.cmd-search form) {
+	.cmd-body :global(.cmd-search),
+	.cmd-body :global(.cmd-search > *),
+	.cmd-body :global(.cmd-search form) {
 		display: block;
 		width: 100%;
 	}
 
-	.search-dialog__body :global(.cmd-search__input) {
+	.cmd-body :global(.cmd-search__input) {
 		display: block;
 		width: 100%;
-		height: 42px;
-		padding: 0 12px;
-		border: 1px solid var(--ink);
-		background: var(--card-bg);
+		height: 38px;
+		padding: 0 11px;
+		border-radius: var(--r-md);
+		border: 1px solid var(--hair-strong);
+		background: var(--paper);
 		color: var(--ink);
 		font-family: var(--sans);
-		font-size: 15px;
+		font-size: 14px;
 		outline: none;
 	}
 
-	.search-dialog__body :global(.cmd-search__results) {
+	.cmd-body :global(.cmd-search__input:focus) {
+		border-color: var(--accent);
+	}
+
+	.cmd-body :global(.cmd-search__results) {
 		position: static !important;
-		margin-top: 10px;
+		margin-top: 8px;
 		max-height: 280px;
 		overflow-y: auto;
-		background: var(--card-bg) !important;
-		border: 1px solid var(--hair) !important;
-		box-shadow: none !important;
+		border: 1px solid var(--hair);
+		border-radius: var(--r-md);
+		background: var(--paper);
 	}
 
-	.search-dialog__body :global(.cmd-search__result) {
+	.cmd-body :global(.cmd-search__result) {
 		display: block;
-		padding: 10px 12px;
+		padding: 9px 11px;
 		border-bottom: 1px solid var(--hair);
-		font-size: 14px;
-		color: var(--ink) !important;
-		background: transparent;
-	}
-
-	.search-dialog__body :global(.cmd-search__result:hover) {
-		background: var(--hover-bg) !important;
-	}
-
-	.search-dialog__foot {
-		margin-top: 12px;
-		padding-top: 10px;
-		border-top: 1px solid var(--hair);
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-	}
-
-	.search-dialog__foot a:hover {
+		font-size: 13.5px;
 		color: var(--ink);
 	}
 
-	@media (max-width: 760px) {
-		.mast__inner {
-			grid-template-columns: auto 1fr auto;
-			gap: 12px;
+	.cmd-body :global(.cmd-search__result:last-child) {
+		border-bottom: 0;
+	}
+
+	.cmd-body :global(.cmd-search__result:hover) {
+		background: var(--hover-bg);
+	}
+
+	.cmd-foot {
+		margin-top: 10px;
+		padding-top: 10px;
+		border-top: 1px solid var(--hair);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px 14px;
+		font-family: var(--mono);
+		font-size: 11px;
+		color: var(--subtle);
+	}
+
+	.cmd-hints {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+	}
+
+	.cmd-hints span {
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
+	}
+
+	.cmd-foot__link {
+		color: var(--accent);
+	}
+
+	@media (max-width: 900px) {
+		.shell {
+			grid-template-columns: 1fr;
 		}
-		.mast__nav ul {
-			gap: 14px;
-		}
-		.mast-search-trigger__label,
-		.mast-search-trigger kbd,
-		.sponsor-btn__label {
+		.rail {
 			display: none;
 		}
-		.footer-grid {
-			grid-template-columns: 1fr;
-			gap: 28px;
+		.m-bar {
+			position: sticky;
+			top: 0;
+			z-index: 50;
+			height: var(--mast-h);
+			padding: 0 16px;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			background: color-mix(in srgb, var(--surface) 88%, transparent);
+			backdrop-filter: blur(12px);
+			border-bottom: 1px solid var(--hair);
+		}
+		.m-nav {
+			display: flex;
+			gap: 12px;
+			font-family: var(--mono);
+			font-size: 12px;
+			color: var(--muted);
+		}
+		.m-nav a[aria-current="page"],
+		.m-nav a[aria-current="true"] {
+			color: var(--accent);
+			font-weight: 600;
+		}
+		.m-actions {
+			display: flex;
+			gap: 6px;
 		}
 	}
 </style>

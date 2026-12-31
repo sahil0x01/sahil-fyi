@@ -34,21 +34,21 @@ export default defineConfig({
 	fonts: [
 		{
 			provider: fontProviders.google(),
-			name: "Space Grotesk",
+			name: "Bricolage Grotesque",
 			cssVariable: "--font-display",
 			weights: [500, 600, 700],
 			fallbacks: ["ui-sans-serif", "system-ui", "-apple-system", "sans-serif"],
 		},
 		{
 			provider: fontProviders.google(),
-			name: "IBM Plex Sans",
+			name: "DM Sans",
 			cssVariable: "--font-body",
 			weights: [400, 500, 600],
 			fallbacks: ["ui-sans-serif", "system-ui", "-apple-system", "sans-serif"],
 		},
 		{
 			provider: fontProviders.google(),
-			name: "IBM Plex Mono",
+			name: "Fira Code",
 			cssVariable: "--font-mono",
 			weights: [400, 500, 600],
 			fallbacks: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],

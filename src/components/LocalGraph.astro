@@ -14,19 +14,17 @@ const serialized = JSON.stringify(graph);
 	hasConnections && (
 		<section class="lgraph" aria-label="Local note graph">
 			<div class="lgraph__head">
-				<span class="mono-label">Graph</span>
-				<span class="lgraph__count mono-label">
-					{graph.nodes.length - 1} linked
-				</span>
+				<span class="lgraph__title">graph</span>
+				<span class="lgraph__count">{graph.nodes.length - 1} linked</span>
 			</div>
-			<div class="lgraph__box dot-grid" data-local-graph={serialized}>
-				<canvas class="lgraph__canvas" width="230" height="210"></canvas>
+			<div class="lgraph__box" data-local-graph={serialized}>
+				<canvas class="lgraph__canvas" width="240" height="210"></canvas>
 				<div class="lgraph__tip" data-graph-tip hidden></div>
 			</div>
 			<div class="lgraph__legend">
-				<span><i class="lg-sq lg-sq--curr" /> current</span>
-				<span><i class="lg-sq lg-sq--note" /> note</span>
-				<span><i class="lg-sq lg-sq--gloss" /> term</span>
+				<span><i class="lg-dot lg-dot--curr" />current</span>
+				<span><i class="lg-dot lg-dot--note" />note</span>
+				<span><i class="lg-dot lg-dot--gloss" />term</span>
 			</div>
 		</section>
 	)
@@ -53,7 +51,10 @@ const serialized = JSON.stringify(graph);
 	function initGraph(container: HTMLElement) {
 		const raw = container.dataset.localGraph;
 		if (!raw) return;
-		const data = JSON.parse(raw) as { nodes: Omit<GNode, "x" | "y" | "vx" | "vy">[]; edges: GEdge[] };
+		const data = JSON.parse(raw) as {
+			nodes: Omit<GNode, "x" | "y" | "vx" | "vy">[];
+			edges: GEdge[];
+		};
 		const canvas = container.querySelector<HTMLCanvasElement>(".lgraph__canvas");
 		const tip = container.querySelector<HTMLElement>("[data-graph-tip]");
 		if (!canvas) return;
@@ -61,7 +62,7 @@ const serialized = JSON.stringify(graph);
 		if (!ctx) return;
 
 		const dpr = Math.min(window.devicePixelRatio || 1, 2);
-		const W = container.clientWidth || 230;
+		const W = container.clientWidth || 240;
 		const H = 210;
 		canvas.width = W * dpr;
 		canvas.height = H * dpr;
@@ -70,7 +71,7 @@ const serialized = JSON.stringify(graph);
 		ctx.scale(dpr, dpr);
 
 		const cx = W / 2;
-		const cy = H / 2;
+		const cy = H / 2 - 4;
 		const radius = Math.min(W, H) * 0.34;
 		const others = data.nodes.filter((n) => n.kind !== "current");
 
@@ -79,7 +80,7 @@ const serialized = JSON.stringify(graph);
 				return { ...n, x: cx, y: cy, vx: 0, vy: 0 };
 			}
 			const idx = others.indexOf(n);
-			const angle = (idx / Math.max(others.length, 1)) * Math.PI * 2 - Math.PI / 2;
+			const angle = (idx / Math.max(others.length, 1)) * Math.PI * 2 - Math.PI / 4;
 			return {
 				...n,
 				x: cx + Math.cos(angle) * radius,
@@ -90,6 +91,14 @@ const serialized = JSON.stringify(graph);
 		});
 
 		const nodeById = new Map(nodes.map((n) => [n.id, n]));
+		const adj = new Map<string, Set<string>>();
+		for (const e of data.edges) {
+			if (!adj.has(e.source)) adj.set(e.source, new Set());
+			if (!adj.has(e.target)) adj.set(e.target, new Set());
+			adj.get(e.source)!.add(e.target);
+			adj.get(e.target)!.add(e.source);
+		}
+
 		let hovered: GNode | null = null;
 		let dragging: GNode | null = null;
 		let moved = false;
@@ -97,22 +106,24 @@ const serialized = JSON.stringify(graph);
 		function getColors() {
 			const cs = getComputedStyle(document.documentElement);
 			return {
-				ink: cs.getPropertyValue("--ink").trim() || "#0b0b0b",
-				paper: cs.getPropertyValue("--paper").trim() || "#f7f6f2",
-				muted: cs.getPropertyValue("--muted").trim() || "#5c5952",
-				hair: cs.getPropertyValue("--hair").trim() || "#d6d3cb",
-				live: cs.getPropertyValue("--live").trim() || "#2f7d4f",
+				ink: cs.getPropertyValue("--ink").trim() || "#111318",
+				paper: cs.getPropertyValue("--surface").trim() || "#ffffff",
+				muted: cs.getPropertyValue("--muted").trim() || "#505666",
+				subtle: cs.getPropertyValue("--subtle").trim() || "#7c8396",
+				hair: cs.getPropertyValue("--hair-strong").trim() || "#c6cddb",
+				accent: cs.getPropertyValue("--accent").trim() || "#2563eb",
+				signal: cs.getPropertyValue("--signal").trim() || "#d97706",
 			};
 		}
 
 		function shortLabel(text: string): string {
-			return text.length > 16 ? `${text.slice(0, 15).trimEnd()}…` : text;
+			return text.length > 13 ? `${text.slice(0, 12).trimEnd()}…` : text;
 		}
 
 		function stepPhysics() {
-			const repulsion = 950;
+			const repulsion = 900;
 			const springLen = Math.min(W, H) * 0.34;
-			const k = 0.035;
+			const k = 0.04;
 
 			for (let i = 0; i < nodes.length; i++) {
 				const a = nodes[i];
@@ -121,7 +132,7 @@ const serialized = JSON.stringify(graph);
 					const b = nodes[j];
 					const dx = b.x - a.x || 0.1;
 					const dy = b.y - a.y || 0.1;
-					const distSq = dx * dx + dy * dy + 16;
+					const distSq = dx * dx + dy * dy + 24;
 					const force = repulsion / distSq;
 					const dist = Math.sqrt(distSq);
 					const fx = (dx / dist) * force;
@@ -159,14 +170,14 @@ const serialized = JSON.stringify(graph);
 
 			for (const n of nodes) {
 				if (n.kind === "current" && n !== dragging) {
-					n.vx += (cx - n.x) * 0.08;
-					n.vy += (cy - n.y) * 0.08;
+					n.vx += (cx - n.x) * 0.09;
+					n.vy += (cy - n.y) * 0.09;
 				}
 				if (n !== dragging) {
-					n.vx *= 0.82;
-					n.vy *= 0.82;
-					n.x = Math.max(22, Math.min(W - 22, n.x + n.vx));
-					n.y = Math.max(20, Math.min(H - 24, n.y + n.vy));
+					n.vx *= 0.8;
+					n.vy *= 0.8;
+					n.x = Math.max(26, Math.min(W - 26, n.x + n.vx));
+					n.y = Math.max(20, Math.min(H - 26, n.y + n.vy));
 				}
 			}
 		}
@@ -176,47 +187,63 @@ const serialized = JSON.stringify(graph);
 			const c = getColors();
 			ctx.clearRect(0, 0, W, H);
 
-			// Draw edges
+			// Subtle edges
 			for (const e of data.edges) {
 				const a = nodeById.get(e.source);
 				const b = nodeById.get(e.target);
 				if (!a || !b) continue;
 				const isHot = hovered && (hovered.id === a.id || hovered.id === b.id);
+				ctx.save();
+				ctx.globalAlpha = hovered ? (isHot ? 0.9 : 0.16) : 0.65;
 				ctx.beginPath();
 				ctx.moveTo(a.x, a.y);
 				ctx.lineTo(b.x, b.y);
 				ctx.strokeStyle = isHot ? c.ink : c.hair;
-				ctx.lineWidth = isHot ? 1.5 : 1;
-				ctx.setLineDash(e.direction === "in" ? [] : [3, 3]);
+				ctx.lineWidth = isHot ? 1.4 : 1;
 				ctx.stroke();
-				ctx.setLineDash([]);
+				ctx.restore();
 			}
 
-			// Draw pixel-square nodes + labels
-			ctx.font = '10.5px "IBM Plex Mono", ui-monospace, monospace';
+			ctx.font = '10px "JetBrains Mono", ui-monospace, monospace';
 			ctx.textAlign = "center";
 
 			for (const n of nodes) {
 				const isHot = hovered?.id === n.id;
-				const size = n.kind === "current" ? 10 : isHot ? 9 : 7;
-				const half = size / 2;
+				const isNeighbor = hovered ? adj.get(hovered.id)?.has(n.id) : false;
+				const dimmed = hovered && !isHot && !isNeighbor;
+				const r = n.kind === "current" ? 5 : isHot ? 5 : 3.8;
 
+				ctx.save();
+				ctx.globalAlpha = dimmed ? 0.2 : 1;
+
+				if (n.kind === "current" || isHot) {
+					ctx.beginPath();
+					ctx.arc(n.x, n.y, r + 4.5, 0, Math.PI * 2);
+					ctx.fillStyle = n.kind === "glossary" ? c.signal : c.accent;
+					ctx.globalAlpha = dimmed ? 0.05 : 0.16;
+					ctx.fill();
+					ctx.globalAlpha = dimmed ? 0.2 : 1;
+				}
+
+				ctx.beginPath();
+				ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
 				if (n.kind === "current") {
-					ctx.fillStyle = c.ink;
-					ctx.fillRect(n.x - half, n.y - half, size, size);
+					ctx.fillStyle = c.accent;
+					ctx.fill();
 				} else if (n.kind === "glossary") {
-					ctx.fillStyle = c.live;
-					ctx.fillRect(n.x - half, n.y - half, size, size);
+					ctx.fillStyle = c.signal;
+					ctx.fill();
 				} else {
-					ctx.fillStyle = isHot ? c.ink : c.paper;
-					ctx.fillRect(n.x - half, n.y - half, size, size);
-					ctx.strokeStyle = c.ink;
-					ctx.lineWidth = 1.5;
-					ctx.strokeRect(n.x - half, n.y - half, size, size);
+					ctx.fillStyle = isHot ? c.accent : c.paper;
+					ctx.fill();
+					ctx.strokeStyle = isHot ? c.accent : c.ink;
+					ctx.lineWidth = 1.4;
+					ctx.stroke();
 				}
 
 				ctx.fillStyle = isHot || n.kind === "current" ? c.ink : c.muted;
-				ctx.fillText(shortLabel(n.label), n.x, n.y + half + 12);
+				ctx.fillText(shortLabel(n.label), n.x, n.y + r + 12);
+				ctx.restore();
 			}
 		}
 
@@ -226,7 +253,7 @@ const serialized = JSON.stringify(graph);
 			stepPhysics();
 			draw();
 			frames++;
-			if (frames < 120 || dragging) {
+			if (frames < 110 || dragging) {
 				raf = requestAnimationFrame(tick);
 			}
 		}
@@ -249,14 +276,14 @@ const serialized = JSON.stringify(graph);
 			const { x, y } = getPos(e);
 			if (dragging) {
 				moved = true;
-				dragging.x = Math.max(18, Math.min(W - 18, x));
-				dragging.y = Math.max(18, Math.min(H - 22, y));
+				dragging.x = Math.max(20, Math.min(W - 20, x));
+				dragging.y = Math.max(18, Math.min(H - 24, y));
 				draw();
 				return;
 			}
 			const hit = hitTest(x, y);
 			hovered = hit;
-			canvas.style.cursor = hit && hit.kind !== "current" ? "pointer" : "default";
+			canvas.style.cursor = hit && hit.kind !== "current" ? "pointer" : "grab";
 			if (tip) {
 				if (hit) {
 					tip.textContent = hit.label;
@@ -274,6 +301,7 @@ const serialized = JSON.stringify(graph);
 			if (hit) {
 				dragging = hit;
 				moved = false;
+				canvas.style.cursor = "grabbing";
 				cancelAnimationFrame(raf);
 				tick();
 			}
@@ -283,6 +311,7 @@ const serialized = JSON.stringify(graph);
 			if (!dragging) return;
 			const target = dragging;
 			dragging = null;
+			canvas.style.cursor = "default";
 			if (!moved && target.kind !== "current" && target.href) {
 				window.location.href = target.href;
 			}
@@ -294,7 +323,6 @@ const serialized = JSON.stringify(graph);
 			draw();
 		});
 
-		// Redraw when theme class changes
 		new MutationObserver(() => draw()).observe(document.documentElement, {
 			attributes: true,
 			attributeFilter: ["class"],
@@ -306,26 +334,47 @@ const serialized = JSON.stringify(graph);
 
 <style>
 	.lgraph {
-		margin-top: 24px;
+		margin-top: 20px;
+	}
+
+	.lgraph:first-child {
+		margin-top: 0;
 	}
 
 	.lgraph__head {
 		display: flex;
-		align-items: center;
+		align-items: baseline;
 		justify-content: space-between;
 		margin-bottom: 8px;
+		font-family: var(--mono);
+		font-size: 11px;
+	}
+
+	.lgraph__title {
+		color: var(--muted);
 	}
 
 	.lgraph__count {
 		color: var(--subtle);
+		font-variant-numeric: tabular-nums;
 	}
 
 	.lgraph__box {
 		position: relative;
-		border: 1px solid var(--ink);
-		background-color: var(--card-bg);
-		box-shadow: 3px 3px 0 var(--ink);
+		border: 1px solid var(--hair);
+		border-radius: var(--r-lg);
+		background-color: var(--surface);
+		background-image: radial-gradient(
+			color-mix(in srgb, var(--ink) 10%, transparent) 1px,
+			transparent 1px
+		);
+		background-size: 16px 16px;
 		overflow: hidden;
+		transition: border-color var(--dur-fast) var(--ease-out);
+	}
+
+	.lgraph__box:hover {
+		border-color: var(--accent);
 	}
 
 	.lgraph__canvas {
@@ -336,12 +385,14 @@ const serialized = JSON.stringify(graph);
 
 	.lgraph__tip {
 		position: absolute;
-		left: 6px;
-		right: 6px;
-		bottom: 6px;
-		padding: 4px 7px;
-		border: 1px solid var(--ink);
-		background: var(--paper);
+		left: 8px;
+		right: 8px;
+		bottom: 8px;
+		padding: 4px 8px;
+		border-radius: var(--r-sm);
+		border: 1px solid var(--hair-strong);
+		background: color-mix(in srgb, var(--paper) 92%, transparent);
+		backdrop-filter: blur(6px);
 		color: var(--ink);
 		font-family: var(--mono);
 		font-size: 10.5px;
@@ -362,7 +413,7 @@ const serialized = JSON.stringify(graph);
 		gap: 12px;
 		font-family: var(--mono);
 		font-size: 10.5px;
-		color: var(--muted);
+		color: var(--subtle);
 	}
 
 	.lgraph__legend span {
@@ -371,22 +422,23 @@ const serialized = JSON.stringify(graph);
 		gap: 5px;
 	}
 
-	.lg-sq {
+	.lg-dot {
 		display: inline-block;
-		width: 7px;
-		height: 7px;
+		width: 6px;
+		height: 6px;
+		border-radius: 999px;
 	}
 
-	.lg-sq--curr {
-		background: var(--ink);
+	.lg-dot--curr {
+		background: var(--accent);
 	}
 
-	.lg-sq--note {
-		border: 1.5px solid var(--ink);
-		background: var(--paper);
+	.lg-dot--note {
+		border: 1.3px solid var(--ink);
+		background: var(--surface);
 	}
 
-	.lg-sq--gloss {
-		background: var(--live);
+	.lg-dot--gloss {
+		background: var(--signal);
 	}
 </style>

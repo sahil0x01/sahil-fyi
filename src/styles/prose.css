@@ -1,34 +1,19 @@
 /*
- * prose.css — Technical reading typography for Portable Text notes & essays.
- * Crisp paper & ink hierarchy, hard-shadow code blocks, KaTeX math, clean tables.
+ * prose.css — Technical reading typography with Newsreader headings & IBM Plex Sans body.
  */
 
 .prose {
 	--prose-color: color-mix(in srgb, var(--ink) 90%, var(--paper));
-	--emdash-caption-color: var(--muted);
-	--emdash-break-color: var(--hair);
-	--emdash-break-dots-color: var(--muted);
-	--emdash-pullquote-border: var(--ink);
-	--emdash-pullquote-color: var(--ink);
-	--emdash-pullquote-citation-color: var(--muted);
-	--emdash-button-bg: var(--ink);
-	--emdash-button-bg-hover: var(--muted);
-	--emdash-button-color: var(--paper);
-	--emdash-file-bg: var(--side);
-	--emdash-file-border: var(--ink);
-	--emdash-file-color: var(--ink);
-	--emdash-file-icon-color: var(--muted);
-
 	max-width: var(--prose-max);
-	font-size: 17px;
-	line-height: 1.72;
+	font-size: 15.5px;
+	line-height: 1.7;
 	color: var(--prose-color);
 	overflow-wrap: break-word;
 }
 
 .prose--compact {
-	font-size: 15.5px;
-	line-height: 1.65;
+	font-size: 14.5px;
+	line-height: 1.62;
 	max-width: 66ch;
 }
 
@@ -37,19 +22,19 @@
 }
 
 .prose > * + * {
-	margin-block-start: 1.2em;
+	margin-block-start: 0.95em;
 }
 
 .prose > :is(h1, h2) {
-	margin-block-start: 2.1em;
+	margin-block-start: 1.75em;
 }
 
 .prose > :is(h3, h4, h5, h6) {
-	margin-block-start: 1.65em;
+	margin-block-start: 1.4em;
 }
 
 .prose > :is(h1, h2, h3, h4, h5, h6) + * {
-	margin-block-start: 0.7em;
+	margin-block-start: 0.55em;
 }
 
 .prose > :first-child {
@@ -57,38 +42,47 @@
 }
 
 .prose :is(h1, h2, h3, h4, h5, h6) {
-	font-family: var(--serif);
 	color: var(--ink);
-	font-weight: 600;
-	letter-spacing: -0.025em;
-	line-height: 1.2;
+	scroll-margin-top: 24px;
 }
 
 .prose h2 {
-	font-size: 27px;
-	padding-bottom: 8px;
+	font-family: var(--display);
+	font-size: 23px;
+	font-weight: 500;
+	letter-spacing: -0.02em;
+	line-height: 1.2;
+	padding-bottom: 5px;
 	border-bottom: 1px solid var(--hair);
 }
 
 .prose h3 {
-	font-size: 21px;
+	font-family: var(--sans);
+	font-size: 16.5px;
+	font-weight: 600;
+	letter-spacing: -0.015em;
 }
 
 .prose h4 {
-	font-size: 16.5px;
+	font-family: var(--mono);
+	font-size: 13.5px;
+	font-weight: 600;
 }
 
 .prose a:where(:not([class*="emdash"])) {
 	color: var(--ink);
 	text-decoration: underline;
 	text-decoration-thickness: 1px;
-	text-decoration-color: var(--subtle);
+	text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent);
 	text-underline-offset: 3px;
+	transition:
+		color var(--dur-fast) var(--ease-out),
+		text-decoration-color var(--dur-fast) var(--ease-out);
 }
 
 .prose a:where(:not([class*="emdash"])):hover {
-	text-decoration-color: var(--ink);
-	background: color-mix(in srgb, var(--live) 16%, transparent);
+	color: var(--accent);
+	text-decoration-color: var(--accent);
 }
 
 .prose :is(strong, b) {
@@ -98,128 +92,109 @@
 
 .prose :not(pre) > code {
 	font-family: var(--mono);
-	font-size: 0.85em;
-	padding: 2px 5px;
+	font-size: 0.84em;
+	padding: 1.5px 5px;
+	border-radius: 4px;
 	background: var(--code-bg);
 	border: 1px solid var(--hair);
 	color: var(--ink);
 }
 
 .prose :is(ul, ol) {
-	padding-inline-start: 1.45em;
+	padding-inline-start: 1.35em;
 }
 
 .prose ul {
-	list-style: square;
+	list-style: disc;
 }
 
 .prose li + li {
-	margin-block-start: 0.45em;
+	margin-block-start: 0.35em;
 }
 
 .prose li::marker {
-	color: var(--subtle);
+	color: var(--accent);
 	font-family: var(--mono);
 }
 
 .prose blockquote:where(:not([class*="emdash"])) {
-	padding: 12px 18px;
-	border-inline-start: 3px solid var(--ink);
-	background: var(--side);
-	color: var(--ink);
+	padding: 4px 0 4px 14px;
+	border-inline-start: 2px solid var(--accent);
+	color: var(--muted);
+	font-style: italic;
 }
 
 .prose hr {
-	margin-block: 2.2em;
+	margin-block: 1.6em;
 	border: 0;
 	border-top: 1px solid var(--hair);
 }
 
 .prose img {
-	border: 1px solid var(--ink);
-	box-shadow: 4px 4px 0 var(--ink);
+	border-radius: var(--r-md);
+	border: 1px solid var(--hair);
 }
 
 .prose figcaption {
-	margin-top: 10px;
+	margin-top: 7px;
 	font-family: var(--mono);
-	font-size: 12px;
-	color: var(--muted);
+	font-size: 11.5px;
+	color: var(--subtle);
 }
 
-/* Hard-shadow code blocks (prefill.here / paper-and-ink aesthetic) */
 .prose .emdash-code {
 	position: relative;
-	border: 1px solid var(--ink) !important;
+	border: 1px solid var(--hair) !important;
+	border-radius: var(--r-md) !important;
 	background: var(--code-bg) !important;
-	box-shadow: 3px 3px 0 var(--ink);
-	margin-block: 1.5em;
+	margin-block: 1.05em;
+	overflow: hidden;
 }
 
 .prose .emdash-code pre {
 	margin: 0 !important;
-	padding: 16px 18px !important;
-	border-radius: 0 !important;
+	padding: 13px 15px !important;
 	background: transparent !important;
 	overflow-x: auto;
 }
 
 .prose .emdash-code code {
 	font-family: var(--mono) !important;
-	font-size: 13.5px !important;
-	line-height: 1.65 !important;
+	font-size: 13px !important;
+	line-height: 1.58 !important;
 	color: var(--ink) !important;
 }
 
-.prose .emdash-code-filename {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	padding: 7px 14px !important;
-	border-radius: 0 !important;
-	border-bottom: 1px solid var(--hair) !important;
-	background: var(--side) !important;
-	color: var(--muted) !important;
-	font-family: var(--mono) !important;
-	font-size: 12px !important;
-}
-
-/* KaTeX display math overflow handling */
 .prose .katex-display {
 	overflow-x: auto;
 	overflow-y: hidden;
 	padding: 12px 16px;
-	margin-block: 1.25em;
-	background: var(--side);
+	margin-block: 1.1em;
+	border-radius: var(--r-md);
+	background: var(--surface);
 	border: 1px solid var(--hair);
 }
 
 .prose table {
 	width: 100%;
 	border-collapse: collapse;
-	font-size: 14.5px;
-	border: 1px solid var(--ink);
+	font-size: 14px;
+	border: 1px solid var(--hair);
+	font-variant-numeric: tabular-nums;
 }
 
 .prose th,
 .prose td {
-	padding: 10px 12px;
+	padding: 8px 12px;
 	border: 1px solid var(--hair);
 	text-align: left;
 }
 
 .prose th {
-	background: var(--side);
+	background: var(--surface);
 	font-family: var(--mono);
-	font-size: 12px;
+	font-size: 11px;
 	text-transform: uppercase;
-	letter-spacing: 0.05em;
-	color: var(--ink);
-}
-
-@media (max-width: 640px) {
-	.prose {
-		font-size: 16px;
-		line-height: 1.68;
-	}
+	letter-spacing: 0.04em;
+	color: var(--muted);
 }

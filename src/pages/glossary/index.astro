@@ -44,15 +44,7 @@ const allNotes: WikiNoteRef[] = postsRes.entries.map((p) => ({
 
 const mentionsBySlug = computeGlossaryMentions(terms, allNotes);
 
-// Group alphabetically
-const grouped = new Map<string, GlossaryEntry[]>();
-for (const t of terms) {
-	const letter = (t.term[0] || "#").toUpperCase();
-	const bucket = grouped.get(letter) ?? [];
-	bucket.push(t);
-	grouped.set(letter, bucket);
-}
-const letters = [...grouped.keys()].sort();
+const categories = [...new Set(terms.map((t) => t.category?.toLowerCase()).filter(Boolean) as string[])].sort();
 const origin = Astro.url.origin;
 const glossaryJsonLd = {
 	"@type": "DefinedTermSet",
@@ -77,356 +69,318 @@ const glossaryJsonLd = {
 
 <Base
 	title="Glossary"
-	description="Self-contained visual explanations and reusable definitions for terms, concepts, and abbreviations referenced across my notes."
+	description="Self-contained explanations and reusable definitions for terms, concepts, and abbreviations referenced across my notes."
 	canonical={`${origin}/glossary`}
 	jsonLd={glossaryJsonLd}
 	enableMath
 >
-	<header class="band gloss-head">
-		<div class="wrap gloss-head__grid">
-			<div>
-				<h1 class="gloss-head__title">Glossary</h1>
-				<p class="gloss-head__lead">
-					Self-contained explanations, worked examples, and visuals for terms
-					referenced across notes via <code>[[Term]]</code> links.
-				</p>
-			</div>
+	<div class="lex-ws">
+		<header class="lex-head reveal" style="--stagger: 0">
+			<div class="lex-head__top">
+				<h1 class="lex-head__title">
+					03 / glossary <span class="lex-head__count" data-gloss-count>({terms.length})</span>
+				</h1>
 
-			<div class="gloss-filter">
 				<label for="glossary-filter" class="sr-only">Filter glossary terms</label>
 				<input
 					id="glossary-filter"
 					type="search"
-					placeholder="Filter terms..."
-					class="gloss-filter__input"
+					placeholder="filter lexicon..."
+					class="lex-filter"
 					data-glossary-filter
 				/>
 			</div>
-		</div>
-	</header>
 
-	{
-		letters.length > 0 && (
-			<nav class="band gloss-alpha" aria-label="Jump to letter">
-				<div class="wrap gloss-alpha__inner">
-					{letters.map((letter) => (
-						<a href={`#letter-${letter}`} class="gloss-alpha__link">
-							{letter}
-						</a>
-					))}
-				</div>
-			</nav>
-		)
-	}
-
-	<section class="band gloss-body">
-		<div class="wrap">
 			{
-				terms.length === 0 ? (
-					<div class="empty-box">
-						<h2 class="empty-box__title">No glossary terms yet</h2>
-						<p class="empty-box__text">
-							Definitions referenced across notes will appear here.
-						</p>
-					</div>
-				) : (
-					<div class="gloss-groups" data-glossary-list>
-						{letters.map((letter) => (
-							<section
-								id={`letter-${letter}`}
-								class="gloss-group"
-								data-glossary-group
-							>
-								<h2 class="gloss-group__letter">{letter}</h2>
-								<dl class="gloss-list">
-									{(grouped.get(letter) ?? []).map((item) => {
-										const refs = mentionsBySlug.get(item.slug) ?? [];
-										const hasDeepBody =
-											Array.isArray(item.content) && item.content.length > 0;
-										return (
-											<div
-												id={item.slug}
-												class="gloss-item"
-												data-glossary-item
-												data-search={`${item.term} ${item.aliases ?? ""} ${item.definition} ${item.category ?? ""}`.toLowerCase()}
-											>
-												<dt class="gloss-item__term">
-													<a href={`/glossary/${item.slug}`}>{item.term}</a>
-													<span class="gloss-item__meta">
-														{hasDeepBody && (
-															<a
-																href={`/glossary/${item.slug}`}
-																class="gloss-item__deep"
-															>
-																full explanation &rarr;
-															</a>
-														)}
-														{item.category && (
-															<span class="gloss-item__cat">{item.category}</span>
-														)}
-													</span>
-												</dt>
-												<dd class="gloss-item__body">
-													<p class="gloss-item__def">{item.definition}</p>
-													{item.aliases && (
-														<p class="gloss-item__aliases">
-															Also: {item.aliases}
-														</p>
-													)}
-													{refs.length > 0 && (
-														<div class="gloss-item__refs">
-															<span>Mentioned in:</span>
-															{refs.map((r) => (
-																<a href={`/notes/${r.slug}`}>{r.title}</a>
-															))}
-														</div>
-													)}
-												</dd>
-											</div>
-										);
-									})}
-								</dl>
-							</section>
+				categories.length > 0 && (
+					<div class="lex-cats" role="group" aria-label="Filter by domain">
+						<button type="button" class="cat-btn is-active" data-cat-filter="">
+							all
+						</button>
+						{categories.map((cat) => (
+							<button type="button" class="cat-btn" data-cat-filter={cat}>
+								{cat}
+							</button>
 						))}
 					</div>
 				)
 			}
-		</div>
-	</section>
+		</header>
+
+		{
+			terms.length === 0 ? (
+				<p class="empty-state">No glossary terms yet.</p>
+			) : (
+				<div class="lex-grid" data-glossary-list>
+					{terms.map((item, idx) => {
+						const refs = mentionsBySlug.get(item.slug) ?? [];
+						const catLower = item.category?.toLowerCase() ?? "";
+						return (
+							<article
+								id={item.slug}
+								class="lex-cell reveal"
+								style={`--stagger: ${Math.min(idx + 1, 10)}`}
+								data-glossary-item
+								data-cat={catLower}
+								data-search={`${item.term} ${item.aliases ?? ""} ${item.definition} ${catLower}`.toLowerCase()}
+							>
+								<div class="lex-cell__head">
+									<a href={`/glossary/${item.slug}`} class="lex-cell__term">
+										{item.term}
+									</a>
+									{catLower && <span class="lex-cell__cat">{catLower}</span>}
+								</div>
+
+								{item.aliases && (
+									<p class="lex-cell__aka">{item.aliases}</p>
+								)}
+
+								<p class="lex-cell__def">{item.definition}</p>
+
+								{refs.length > 0 && (
+									<div class="lex-cell__refs">
+										<span>refs</span>
+										{refs.map((r) => (
+											<a href={`/notes/${r.slug}`}>{r.title}</a>
+										))}
+									</div>
+								)}
+							</article>
+						);
+					})}
+				</div>
+			)
+		}
+	</div>
 
 	<script>
 		const input = document.querySelector<HTMLInputElement>("[data-glossary-filter]");
-		const groups = document.querySelectorAll<HTMLElement>("[data-glossary-group]");
+		const catBtns = document.querySelectorAll<HTMLButtonElement>("[data-cat-filter]");
+		const items = document.querySelectorAll<HTMLElement>("[data-glossary-item]");
+		const countEl = document.querySelector<HTMLElement>("[data-gloss-count]");
+		let activeCat = "";
 
-		input?.addEventListener("input", () => {
-			const q = input.value.trim().toLowerCase();
-			groups.forEach((group) => {
-				const items = group.querySelectorAll<HTMLElement>("[data-glossary-item]");
-				let visible = 0;
-				items.forEach((item) => {
-					const haystack = item.dataset.search || "";
-					const show = !q || haystack.includes(q);
-					item.hidden = !show;
-					if (show) visible++;
-				});
-				group.hidden = visible === 0;
+		function applyFilter() {
+			const q = (input?.value || "").trim().toLowerCase();
+			let visible = 0;
+			items.forEach((item) => {
+				const matchesQ = !q || (item.dataset.search || "").includes(q);
+				const matchesCat = !activeCat || item.dataset.cat === activeCat;
+				const show = matchesQ && matchesCat;
+				item.hidden = !show;
+				if (show) visible++;
+			});
+			if (countEl) countEl.textContent = `(${visible})`;
+		}
+
+		input?.addEventListener("input", applyFilter);
+		catBtns.forEach((btn) => {
+			btn.addEventListener("click", () => {
+				activeCat = btn.dataset.catFilter || "";
+				catBtns.forEach((b) => b.classList.toggle("is-active", b === btn));
+				applyFilter();
 			});
 		});
 	</script>
 </Base>
 
 <style>
-	.gloss-head {
-		padding: clamp(2.6rem, 5vw, 4rem) 0;
+	.lex-ws {
+		max-width: 920px;
+		margin: 0 auto;
+		padding: 28px clamp(18px, 3.5vw, 40px) 64px;
 	}
 
-	.gloss-head__grid {
+	.lex-head {
+		padding-bottom: 14px;
+		margin-bottom: 20px;
+		border-bottom: 1px solid var(--hair);
 		display: grid;
-		grid-template-columns: 1.3fr 0.7fr;
-		gap: 24px 48px;
-		align-items: end;
+		gap: 12px;
 	}
 
-	.gloss-head__title {
-		margin: 0 0 10px;
-		font-family: var(--serif);
-		font-size: clamp(2.4rem, 5vw, 3.6rem);
-		font-weight: 500;
-		line-height: 1;
-		letter-spacing: -0.025em;
-	}
-
-	.gloss-head__lead {
-		margin: 0;
-		font-size: 16px;
-		line-height: 1.6;
-		color: var(--muted);
-		max-width: 52ch;
-	}
-
-	.gloss-head__lead code {
-		font-family: var(--mono);
-		font-size: 0.88em;
-		padding: 1px 5px;
-		border: 1px solid var(--hair);
-		background: var(--side);
-		color: var(--ink);
-	}
-
-	.gloss-filter__input {
-		width: 100%;
-		height: 38px;
-		padding: 0 12px;
-		border: 1px solid var(--ink);
-		background: var(--card-bg);
-		color: var(--ink);
-		font-family: var(--sans);
-		font-size: 14px;
-	}
-
-	.gloss-alpha {
-		background: var(--side);
-	}
-
-	.gloss-alpha__inner {
-		padding-top: 10px;
-		padding-bottom: 10px;
+	.lex-head__top {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px 16px;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px 18px;
 	}
 
-	.gloss-alpha__link {
+	.lex-head__title {
+		margin: 0;
 		font-family: var(--mono);
 		font-size: 13px;
 		font-weight: 600;
-		color: var(--muted);
-	}
-
-	.gloss-alpha__link:hover {
 		color: var(--ink);
-		text-decoration: underline;
-		text-underline-offset: 3px;
 	}
 
-	.gloss-body {
-		padding: clamp(2rem, 4vw, 3.5rem) 0 clamp(3.5rem, 6vw, 5rem);
+	.lex-head__count {
+		font-weight: 400;
+		color: var(--subtle);
+		font-variant-numeric: tabular-nums;
 	}
 
-	.gloss-groups {
+	.lex-filter {
+		width: 210px;
+		height: 30px;
+		padding: 0 10px;
+		border-radius: var(--r-md);
+		border: 1px solid var(--hair);
+		background: var(--surface);
+		color: var(--ink);
+		font-family: var(--mono);
+		font-size: 12px;
+	}
+
+	.lex-filter:focus {
+		outline: none;
+		border-color: var(--accent);
+	}
+
+	.lex-cats {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+
+	.cat-btn {
+		appearance: none;
+		background: transparent;
+		border: 1px solid transparent;
+		border-radius: var(--r-md);
+		padding: 4px 10px;
+		font-family: var(--mono);
+		font-size: 11.5px;
+		color: var(--muted);
+		cursor: pointer;
+		transition:
+			background-color var(--dur-fast) var(--ease-out),
+			border-color var(--dur-fast) var(--ease-out),
+			color var(--dur-fast) var(--ease-out);
+	}
+
+	.cat-btn:hover {
+		background: var(--hover-bg);
+		color: var(--ink);
+	}
+
+	.cat-btn.is-active {
+		background: var(--signal-soft);
+		border-color: color-mix(in srgb, var(--signal) 30%, transparent);
+		color: var(--signal);
+		font-weight: 550;
+	}
+
+	.lex-grid {
 		display: grid;
-		gap: 44px;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 14px;
 	}
 
-	.gloss-group {
-		display: grid;
-		grid-template-columns: 72px minmax(0, 1fr);
-		gap: 16px 32px;
-		align-items: start;
+	.lex-cell {
+		display: flex;
+		flex-direction: column;
+		padding: 16px 18px;
+		border: 1px solid var(--hair);
+		border-radius: var(--r-lg);
+		background: var(--surface);
+		transition:
+			border-color var(--dur-fast) var(--ease-out),
+			transform var(--dur-fast) var(--ease-spring);
 	}
 
-	.gloss-group[hidden],
-	.gloss-item[hidden] {
+	.lex-cell[hidden] {
 		display: none;
 	}
 
-	.gloss-group__letter {
-		margin: 0;
-		font-family: var(--mono);
-		font-size: 28px;
-		font-weight: 600;
-		line-height: 1;
-		color: var(--ink);
-		padding-top: 14px;
+	.lex-cell:hover {
+		border-color: var(--accent);
+		transform: translateY(-1px);
 	}
 
-	.gloss-list {
-		margin: 0;
-		border-top: 1px solid var(--ink);
-	}
-
-	.gloss-item {
-		padding: 18px 0;
-		border-bottom: 1px solid var(--hair);
-		scroll-margin-top: calc(var(--mast-h) + 20px);
-	}
-
-	.gloss-item:target {
-		background: color-mix(in srgb, var(--live) 10%, transparent);
-		padding-inline: 12px;
-		margin-inline: -12px;
-	}
-
-	.gloss-item__term {
+	.lex-cell__head {
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
-		gap: 12px;
-		margin-bottom: 6px;
-		font-size: 18px;
-		font-weight: 620;
+		gap: 10px;
+	}
+
+	.lex-cell__term {
+		font-family: var(--display);
+		font-size: 19px;
+		font-weight: 600;
 		letter-spacing: -0.02em;
+		color: var(--ink);
 	}
 
-	.gloss-item__term a:hover {
-		text-decoration: underline;
-		text-underline-offset: 3px;
+	.lex-cell__term:hover {
+		color: var(--accent);
 	}
 
-	.gloss-item__meta {
-		display: inline-flex;
-		align-items: baseline;
-		gap: 12px;
+	.lex-cell__cat {
+		font-family: var(--mono);
+		font-size: 10.5px;
+		padding: 1.5px 7px;
+		border-radius: 4px;
+		background: var(--signal-soft);
+		color: var(--signal);
 		flex-shrink: 0;
 	}
 
-	.gloss-item__deep {
+	.lex-cell__aka {
+		margin: 3px 0 0;
 		font-family: var(--mono);
-		font-size: 12px;
-		font-weight: 500;
-		color: var(--live);
-	}
-
-	.gloss-item__cat {
-		font-family: var(--mono);
-		font-size: 12px;
-		font-weight: 400;
-		color: var(--muted);
-	}
-
-	.gloss-item__body {
-		margin: 0;
-	}
-
-	.gloss-item__def {
-		margin: 0;
-		font-size: 15.5px;
-		line-height: 1.62;
-		color: var(--muted);
-		max-width: 64ch;
-	}
-
-	.gloss-item__aliases {
-		margin: 6px 0 0;
-		font-family: var(--mono);
-		font-size: 12px;
+		font-size: 11px;
 		color: var(--subtle);
 	}
 
-	.gloss-item__refs {
-		margin-top: 10px;
+	.lex-cell__def {
+		margin: 10px 0 0;
+		font-size: 14px;
+		line-height: 1.56;
+		color: var(--muted);
+		flex: 1;
+	}
+
+	.lex-cell__refs {
+		margin-top: 12px;
+		padding-top: 10px;
+		border-top: 1px solid var(--hair);
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
-		gap: 6px 12px;
+		gap: 4px 10px;
 		font-family: var(--mono);
-		font-size: 12px;
+		font-size: 11px;
+		color: var(--subtle);
+	}
+
+	.lex-cell__refs a {
+		color: var(--muted);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		text-decoration-color: var(--hair-strong);
+	}
+
+	.lex-cell__refs a:hover {
+		color: var(--accent);
+		text-decoration-color: var(--accent);
+	}
+
+	.empty-state {
+		padding: 32px 0;
+		font-family: var(--mono);
+		font-size: 13px;
 		color: var(--muted);
 	}
 
-	.gloss-item__refs a {
-		color: var(--ink);
-		text-decoration: underline;
-		text-underline-offset: 3px;
-		text-decoration-color: var(--hair);
-	}
-
-	.gloss-item__refs a:hover {
-		text-decoration-color: var(--ink);
-	}
-
-	@media (max-width: 760px) {
-		.gloss-head__grid,
-		.gloss-group {
+	@media (max-width: 720px) {
+		.lex-grid {
 			grid-template-columns: 1fr;
 		}
-		.gloss-group[hidden],
-		.gloss-item[hidden] {
-			display: none;
-		}
-
-		.gloss-group__letter {
-			padding-top: 0;
+		.lex-filter {
+			width: 100%;
 		}
 	}
 </style>

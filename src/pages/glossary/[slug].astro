@@ -6,7 +6,6 @@ import {
 } from "emdash";
 import { PortableText } from "emdash/ui";
 import Base from "../../layouts/Base.astro";
-import BackLink from "../../components/BackLink.astro";
 import CodeBlock from "../../components/CodeBlock.astro";
 import WikiLink from "../../components/WikiLink.astro";
 import GlossaryLink from "../../components/GlossaryLink.astro";
@@ -135,35 +134,31 @@ const jsonLd = [
 	jsonLd={jsonLd}
 	enableMath
 >
-	<article>
-		<header class="band term-head">
-			<div class="wrap term-head__inner">
-				<BackLink href="/glossary" label="Glossary" class="back-link" />
-
-				<div class="term-head__top">
-					<h1 class="term-head__title">{term}</h1>
-					{category && <span class="term-head__cat">{category}</span>}
-				</div>
-
-				{
-					aliases && (
-						<p class="term-head__aliases">
-							Also known as: <span>{aliases}</span>
-						</p>
-					)
-				}
-
-				<div class="term-tldr">
-					<span class="term-tldr__label">TL;DR</span>
-					<p class="term-tldr__text">{definition}</p>
-				</div>
+	<article class="spec-ws">
+		<div class="spec-topbar reveal" style="--stagger: 0">
+			<a href="/glossary" class="crumb">glossary /</a>
+			<div class="spec-topbar__actions">
+				<button type="button" class="action-link" data-shot-toggle>shot</button>
+				<button type="button" class="action-link" data-copy-term>copy</button>
 			</div>
-		</header>
+		</div>
 
-		{
-			renderedContent.length > 0 && (
-				<section class="band term-body">
-					<div class="wrap term-body__inner">
+		<section class="spec-sheet reveal" style="--stagger: 1">
+			<header class="spec-head">
+				<div class="spec-head__row">
+					<h1 class="spec-title">{term}</h1>
+					{category && <span class="spec-cat">{category.toLowerCase()}</span>}
+				</div>
+				{aliases && <p class="spec-aka">aka {aliases}</p>}
+			</header>
+
+			<div class="spec-def">
+				<p>{definition}</p>
+			</div>
+
+			{
+				renderedContent.length > 0 && (
+					<div class="spec-body">
 						<div class="prose">
 							<PortableText
 								value={renderedContent as any}
@@ -171,211 +166,272 @@ const jsonLd = [
 							/>
 						</div>
 					</div>
-				</section>
-			)
-		}
+				)
+			}
 
-		{
-			mentions.length > 0 && (
-				<section class="band term-refs">
-					<div class="wrap term-refs__inner">
-						<h2 class="term-refs__title">Mentioned in</h2>
-						<ul class="term-refs__list">
+			{
+				mentions.length > 0 && (
+					<footer class="spec-refs">
+						<span class="spec-refs__label">mentioned in</span>
+						<ul class="spec-refs__list">
 							{mentions.map((r) => (
 								<li>
 									<a href={`/notes/${r.slug}`}>{r.title}</a>
 								</li>
 							))}
 						</ul>
-					</div>
-				</section>
-			)
-		}
+					</footer>
+				)
+			}
+
+			<div class="spec-folio">
+				<span>sahil.fyi/glossary/{entry.id}</span>
+				<span>#{String(termIndex + 1).padStart(2, "0")} / {String(allTerms.length).padStart(2, "0")}</span>
+			</div>
+		</section>
 
 		{
 			(prevTerm || nextTerm) && (
-				<nav class="band term-nav" aria-label="Glossary navigation">
-					<div class="wrap term-nav__inner">
-						{prevTerm ? (
-							<a href={`/glossary/${prevTerm.slug}`} class="term-nav__link">
-								<span class="term-nav__dir">&larr; Previous</span>
-								<span class="term-nav__label">{prevTerm.term}</span>
-							</a>
-						) : (
-							<span />
-						)}
-						{nextTerm && (
-							<a
-								href={`/glossary/${nextTerm.slug}`}
-								class="term-nav__link term-nav__link--next"
-							>
-								<span class="term-nav__dir">Next &rarr;</span>
-								<span class="term-nav__label">{nextTerm.term}</span>
-							</a>
-						)}
-					</div>
+				<nav class="spec-nav shot-hide reveal" style="--stagger: 2" aria-label="Glossary navigation">
+					{prevTerm ? (
+						<a href={`/glossary/${prevTerm.slug}`} class="spec-nav__link">
+							<span class="spec-nav__dir">previous</span>
+							<span class="spec-nav__name">{prevTerm.term}</span>
+						</a>
+					) : (
+						<span />
+					)}
+					{nextTerm && (
+						<a
+							href={`/glossary/${nextTerm.slug}`}
+							class="spec-nav__link spec-nav__link--next"
+						>
+							<span class="spec-nav__dir">next</span>
+							<span class="spec-nav__name">{nextTerm.term}</span>
+						</a>
+					)}
 				</nav>
 			)
 		}
 	</article>
+
+	<script>
+		const copyTermBtn = document.querySelector<HTMLButtonElement>("[data-copy-term]");
+		copyTermBtn?.addEventListener("click", async () => {
+			try {
+				await navigator.clipboard.writeText(window.location.href);
+				copyTermBtn.textContent = "copied";
+				const showToast = (window as unknown as { showToast?: (m: string) => void }).showToast;
+				showToast?.("link copied");
+				setTimeout(() => (copyTermBtn.textContent = "copy"), 1500);
+			} catch {
+				copyTermBtn.textContent = "failed";
+			}
+		});
+	</script>
 </Base>
 
 <style>
-	.term-head {
-		padding: clamp(2.4rem, 5vw, 3.8rem) 0;
+	.spec-ws {
+		max-width: 760px;
+		margin: 0 auto;
+		padding: 28px clamp(18px, 3.5vw, 40px) 64px;
 	}
 
-	.term-head__inner {
-		max-width: 780px;
-	}
-
-	.term-head__top {
-		margin-top: 18px;
+	.spec-topbar {
 		display: flex;
-		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 16px;
+		font-family: var(--mono);
+		font-size: 12px;
+		color: var(--muted);
+	}
+
+	.crumb:hover {
+		color: var(--accent);
+	}
+
+	.spec-topbar__actions {
+		display: flex;
+		gap: 12px;
+	}
+
+	.action-link {
+		background: transparent;
+		border: 0;
+		padding: 3px 7px;
+		margin: -3px -7px;
+		border-radius: var(--r-sm);
+		font: inherit;
+		color: var(--muted);
+		cursor: pointer;
+	}
+
+	.action-link:hover {
+		color: var(--accent);
+		background: var(--accent-soft);
+	}
+
+	.spec-sheet {
+		border: 1px solid var(--hair);
+		border-radius: var(--r-lg);
+		background: var(--surface);
+		overflow: hidden;
+	}
+
+	.spec-head {
+		padding: 20px 24px 16px;
+		border-bottom: 1px solid var(--hair);
+	}
+
+	.spec-head__row {
+		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
 		gap: 12px;
 	}
 
-	.term-head__title {
+	.spec-title {
 		margin: 0;
-		font-family: var(--serif);
-		font-size: clamp(2.2rem, 4.8vw, 3.3rem);
-		font-weight: 500;
-		line-height: 1.05;
+		font-family: var(--display);
+		font-size: clamp(1.75rem, 3.2vw, 2.35rem);
+		font-weight: 600;
+		line-height: 1.1;
 		letter-spacing: -0.025em;
 	}
 
-	.term-head__cat {
+	.spec-cat {
 		font-family: var(--mono);
-		font-size: 12.5px;
-		color: var(--muted);
-		padding: 3px 9px;
-		border: 1px solid var(--hair);
-		background: var(--side);
+		font-size: 11px;
+		padding: 2px 8px;
+		border-radius: 4px;
+		background: var(--signal-soft);
+		color: var(--signal);
 	}
 
-	.term-head__aliases {
-		margin: 10px 0 0;
+	.spec-aka {
+		margin: 6px 0 0;
 		font-family: var(--mono);
-		font-size: 12.5px;
+		font-size: 12px;
 		color: var(--subtle);
 	}
 
-	.term-head__aliases span {
-		color: var(--muted);
-	}
-
-	.term-tldr {
-		margin-top: 22px;
-		padding: 16px 18px;
-		border: 1px solid var(--ink);
-		background: var(--side);
-		box-shadow: 3px 3px 0 var(--ink);
-	}
-
-	.term-tldr__label {
-		display: inline-block;
-		font-family: var(--mono);
-		font-size: 11px;
-		font-weight: 600;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--live);
-		margin-bottom: 6px;
-	}
-
-	.term-tldr__text {
-		margin: 0;
+	.spec-def {
+		padding: 18px 24px;
 		font-size: 16px;
-		line-height: 1.62;
+		line-height: 1.66;
 		color: var(--ink);
 	}
 
-	.term-body {
-		padding: clamp(2rem, 4vw, 3.2rem) 0;
+	.spec-def p {
+		margin: 0;
 	}
 
-	.term-body__inner {
-		max-width: 780px;
+	.spec-body {
+		padding: 20px 24px;
+		border-top: 1px solid var(--hair);
 	}
 
-	.term-refs {
-		padding: 28px 0;
-		background: var(--side);
+	.spec-refs {
+		padding: 14px 24px;
+		border-top: 1px solid var(--hair);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 6px 14px;
 	}
 
-	.term-refs__inner {
-		max-width: 780px;
-	}
-
-	.term-refs__title {
-		margin: 0 0 12px;
+	.spec-refs__label {
 		font-family: var(--mono);
-		font-size: 12px;
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
-		color: var(--muted);
+		font-size: 11px;
+		color: var(--subtle);
 	}
 
-	.term-refs__list {
+	.spec-refs__list {
 		margin: 0;
 		padding: 0;
 		list-style: none;
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px 18px;
+		gap: 6px 16px;
+		font-size: 13.5px;
 	}
 
-	.term-refs__list a {
-		font-size: 15px;
+	.spec-refs__list a {
 		color: var(--ink);
 		text-decoration: underline;
 		text-underline-offset: 3px;
-		text-decoration-color: var(--hair);
+		text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent);
 	}
 
-	.term-refs__list a:hover {
-		text-decoration-color: var(--ink);
+	.spec-refs__list a:hover {
+		color: var(--accent);
+		text-decoration-color: var(--accent);
 	}
 
-	.term-nav {
-		padding: 24px 0 clamp(3rem, 5vw, 4.5rem);
+	.spec-folio {
+		padding: 10px 24px;
+		border-top: 1px solid var(--hair);
+		background: var(--side);
+		display: flex;
+		justify-content: space-between;
+		font-family: var(--mono);
+		font-size: 11px;
+		color: var(--subtle);
+		font-variant-numeric: tabular-nums;
 	}
 
-	.term-nav__inner {
-		max-width: 780px;
+	.spec-nav {
+		margin-top: 16px;
 		display: flex;
 		justify-content: space-between;
 		gap: 16px;
 	}
 
-	.term-nav__link {
+	.spec-nav__link {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: 2px;
+		padding: 8px 10px;
+		margin: -8px -10px;
+		border-radius: var(--r-md);
+		transition: background-color var(--dur-fast) var(--ease-out);
 	}
 
-	.term-nav__link--next {
+	.spec-nav__link:hover {
+		background: var(--hover-bg);
+	}
+
+	.spec-nav__link--next {
 		text-align: right;
 	}
 
-	.term-nav__dir {
+	.spec-nav__dir {
 		font-family: var(--mono);
-		font-size: 12px;
-		color: var(--muted);
+		font-size: 11px;
+		color: var(--subtle);
 	}
 
-	.term-nav__label {
-		font-size: 16px;
-		font-weight: 600;
+	.spec-nav__name {
+		font-size: 14px;
+		font-weight: 550;
 		color: var(--ink);
 	}
 
-	.term-nav__link:hover .term-nav__label {
-		text-decoration: underline;
-		text-underline-offset: 3px;
+	:global(:root[data-shot="true"]) .shot-hide,
+	:global(:root[data-shot="true"]) .spec-topbar {
+		display: none !important;
+	}
+
+	@media (max-width: 600px) {
+		.spec-head,
+		.spec-def,
+		.spec-body,
+		.spec-refs,
+		.spec-folio {
+			padding-inline: 16px;
+		}
 	}
 </style>
