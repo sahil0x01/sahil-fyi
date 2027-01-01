@@ -5,7 +5,6 @@ import {
 	getTaxonomyTermsWithCacheHint,
 } from "emdash";
 import Base from "../../layouts/Base.astro";
-import BackLink from "../../components/BackLink.astro";
 import { formatDate } from "../../utils/locale";
 import { getReadingTime } from "../../utils/reading-time";
 import { sortSeriesPosts } from "../../utils/series";
@@ -31,16 +30,13 @@ if (Astro.cache?.enabled) {
 }
 
 const orderedPosts = sortSeriesPosts(postsRes.entries);
-const totalMins = orderedPosts.reduce(
-	(sum, p) => sum + getReadingTime(p.data.content),
-	0,
-);
+const totalMins = orderedPosts.reduce((sum, p) => sum + getReadingTime(p.data.content), 0);
 
 const origin = (Astro.site ?? Astro.url).origin;
 const seriesJsonLd = {
 	"@type": "ItemList",
 	name: term.label,
-	description: term.description || `Multi-part reading series: ${term.label}`,
+	description: term.description || `Multi-part series: ${term.label}`,
 	url: `${origin}/series/${term.slug}`,
 	numberOfItems: orderedPosts.length,
 	itemListElement: orderedPosts.map((p, idx) => ({
@@ -53,71 +49,59 @@ const seriesJsonLd = {
 ---
 
 <Base
-	title={`${term.label} — Series`}
+	title={`${term.label} · Series`}
 	description={term.description || `Read the ${term.label} series in order.`}
 	canonical={`${origin}/series/${term.slug}`}
 	robots={orderedPosts.length === 0 ? "noindex, follow" : undefined}
 	jsonLd={seriesJsonLd}
 >
-	<div class="trail-shell">
-		<header class="trail-head">
-			<div class="trail-head__nav">
-				<BackLink href="/series" label="All series" />
-				<span>
-					{orderedPosts.length} {orderedPosts.length === 1 ? "part" : "parts"} ·{" "}
-					{totalMins} min total
-				</span>
-			</div>
-			<h1 class="trail-head__title">{term.label}</h1>
-			{term.description && <p class="trail-head__desc">{term.description}</p>}
+	<div class="wrap page">
+		<div class="page__top">
+			<a href="/series" class="back">Series</a>
+			<span class="mono page__meta">
+				{orderedPosts.length} {orderedPosts.length === 1 ? "part" : "parts"} · {totalMins} min
+			</span>
+		</div>
+
+		<header class="head">
+			<h1 class="head__title">{term.label}</h1>
+			{term.description && <p class="head__desc">{term.description}</p>}
 			{
 				orderedPosts.length > 0 && (
-					<div class="trail-head__cta">
-						<a
-							href={`/notes/${orderedPosts[0].id}`}
-							class="px-btn px-btn--sm px-btn--primary"
-						>
-							Start reading (Part 1) →
-						</a>
-					</div>
+					<a href={`/notes/${orderedPosts[0].id}`} class="btn btn--brand head__start">
+						Start with part 1
+					</a>
 				)
 			}
 		</header>
 
 		{
 			orderedPosts.length === 0 ? (
-				<div class="empty-box">
-					<h2 class="empty-box__title">No parts published yet</h2>
-					<p class="empty-box__text">
-						Parts for "{term.label}" will appear here soon.
-					</p>
+				<div class="empty">
+					<p>Nothing published in this series yet.</p>
 				</div>
 			) : (
-				<ol class="trail-list">
+				<ol class="steps">
 					{orderedPosts.map((post, idx) => {
 						const mins = getReadingTime(post.data.content);
 						const dateStr = post.data.publishedAt
 							? formatDate(post.data.publishedAt, "short")
 							: "Draft";
 						return (
-							<li class="trail-item">
-								<span class="trail-node" aria-hidden="true">
+							<li class="step">
+								<span class="step__node mono" aria-hidden="true">
 									{String(idx + 1).padStart(2, "0")}
 								</span>
-								<a href={`/notes/${post.id}`} class="trail-item__link">
-									<div class="trail-item__meta">
+								<a href={`/notes/${post.id}`} class="step__link">
+									<span class="step__meta">
 										<span>Part {idx + 1}</span>
-										<span>·</span>
-										<time datetime={post.data.publishedAt?.toISOString()}>
-											{dateStr}
-										</time>
-										<span>·</span>
+										<span class="step__sep">·</span>
+										<time datetime={post.data.publishedAt?.toISOString()}>{dateStr}</time>
+										<span class="step__sep">·</span>
 										<span>{mins} min</span>
-									</div>
-									<h2 class="trail-item__title">{post.data.title}</h2>
-									{post.data.excerpt && (
-										<p class="trail-item__excerpt">{post.data.excerpt}</p>
-									)}
+									</span>
+									<span class="step__title">{post.data.title}</span>
+									{post.data.excerpt && <span class="step__excerpt">{post.data.excerpt}</span>}
 								</a>
 							</li>
 						);
@@ -129,126 +113,149 @@ const seriesJsonLd = {
 </Base>
 
 <style>
-	.trail-shell {
-		max-width: 760px;
-		margin: 0 auto;
-		padding: clamp(2rem, 4.5vw, 3.5rem) clamp(18px, 4vw, 28px) clamp(4rem, 7vw, 6rem);
+	.page {
+		max-width: 900px;
+		padding-top: clamp(1.6rem, 3.4vw, 2.6rem);
 	}
 
-	.trail-head {
-		padding-bottom: 24px;
-		margin-bottom: 32px;
-		border-bottom: 1px solid var(--ink);
-	}
-
-	.trail-head__nav {
+	.page__top {
 		display: flex;
-		justify-content: space-between;
 		align-items: center;
+		justify-content: space-between;
 		gap: 12px;
-		margin-bottom: 14px;
-		font-family: var(--mono);
-		font-size: 12px;
-		color: var(--muted);
+		padding-bottom: 14px;
+		margin-bottom: clamp(1.6rem, 3.4vw, 2.6rem);
+		border-bottom: 1px solid var(--line);
+		font-size: 14px;
 	}
 
-	.trail-head__nav a:hover {
+	.back {
+		color: var(--muted);
+		font-weight: 500;
+	}
+
+	.back:hover {
 		color: var(--ink);
 	}
 
-	.trail-head__title {
-		margin: 0 0 10px;
-		font-family: var(--serif);
-		font-size: clamp(2.15rem, 4.6vw, 3.1rem);
-		font-weight: 500;
-		letter-spacing: -0.025em;
-		line-height: 1.06;
+	.page__meta {
+		font-size: 12.5px;
+		color: var(--subtle);
 	}
 
-	.trail-head__desc {
-		margin: 0 0 18px;
-		font-size: 15.5px;
+	.head {
+		padding-bottom: clamp(1.4rem, 3vw, 2.2rem);
+		border-bottom: 1px solid var(--line);
+	}
+
+	.head__title {
+		margin: 0;
+		font-family: var(--display);
+		font-weight: 600;
+		font-size: clamp(2.8rem, 6.4vw, 4.8rem);
+		line-height: 0.92;
+		letter-spacing: -0.008em;
+		color: var(--ink);
+		max-width: 20ch;
+	}
+
+	.head__desc {
+		margin: 12px 0 0;
+		max-width: 58ch;
+		font-size: 17px;
+		line-height: 1.5;
 		color: var(--muted);
-		line-height: 1.6;
-		max-width: 60ch;
 	}
 
-	/* Ordered Pixel-Rail Roadmap */
-	.trail-list {
-		position: relative;
+	.head__start {
+		margin-top: 1.3rem;
+	}
+
+	.steps {
 		list-style: none;
 		margin: 0;
-		padding: 0 0 0 42px;
+		padding: 0.6rem 0 0;
 	}
 
-	.trail-list::before {
-		content: "";
-		position: absolute;
-		left: 12px;
-		top: 14px;
-		bottom: 14px;
-		width: 1px;
-		background: var(--hair);
-	}
-
-	.trail-item {
-		position: relative;
-		padding-bottom: 22px;
-		margin-bottom: 22px;
-		border-bottom: 1px solid var(--hair);
-	}
-
-	.trail-item:last-child {
-		border-bottom: 0;
-		margin-bottom: 0;
-		padding-bottom: 0;
-	}
-
-	.trail-node {
-		position: absolute;
-		left: -42px;
-		top: 2px;
-		width: 25px;
-		height: 25px;
+	.step {
 		display: grid;
+		grid-template-columns: 40px minmax(0, 1fr);
+		gap: 16px;
+		padding: 20px 0;
+		border-bottom: 1px solid var(--line);
+	}
+
+	.step__node {
+		display: inline-grid;
 		place-items: center;
-		border: 1px solid var(--ink);
-		background: var(--paper);
-		font-family: var(--mono);
-		font-size: 11px;
-		font-weight: 600;
-		color: var(--ink);
-	}
-
-	.trail-item__link {
-		display: block;
-	}
-
-	.trail-item__meta {
-		display: flex;
-		gap: 7px;
-		font-family: var(--mono);
+		width: 36px;
+		height: 36px;
+		border-radius: 999px;
+		border: 1px solid var(--line-strong);
+		background: var(--surface);
 		font-size: 12px;
 		color: var(--muted);
-		margin-bottom: 4px;
+		transition:
+			background-color var(--dur-fast) ease,
+			border-color var(--dur-fast) ease,
+			color var(--dur-fast) ease;
 	}
 
-	.trail-item__title {
-		margin: 0 0 6px;
-		font-size: 19px;
-		font-weight: 620;
-		letter-spacing: -0.025em;
+	.step:hover .step__node {
+		background: var(--brand);
+		border-color: var(--brand);
+		color: var(--on-brand);
 	}
 
-	.trail-item__link:hover .trail-item__title {
-		text-decoration: underline;
-		text-underline-offset: 3px;
+	.step__link {
+		display: block;
+		min-width: 0;
 	}
 
-	.trail-item__excerpt {
-		margin: 0;
-		font-size: 14.5px;
+	.step__meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 7px;
+		font-size: 13px;
+		color: var(--subtle);
+	}
+
+	.step__sep {
+		color: var(--line-strong);
+	}
+
+	.step__title {
+		display: block;
+		margin-top: 4px;
+		font-family: var(--display);
+		font-weight: 600;
+		font-size: clamp(1.6rem, 2.8vw, 2.1rem);
+		line-height: 1.04;
+		color: var(--ink);
+		transition: color var(--dur-fast) ease;
+	}
+
+	.step:hover .step__title {
+		color: var(--brand-text);
+	}
+
+	.step__excerpt {
+		display: block;
+		margin-top: 6px;
+		max-width: 62ch;
+		font-size: 15.5px;
+		line-height: 1.5;
 		color: var(--muted);
-		line-height: 1.55;
+	}
+
+	.empty {
+		padding: 32px 0;
+		font-size: 15px;
+		color: var(--muted);
+	}
+
+	.empty p {
+		margin: 0;
 	}
 </style>

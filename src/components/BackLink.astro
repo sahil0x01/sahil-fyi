@@ -11,17 +11,18 @@ const { href, label, class: className } = Astro.props;
 <a href={href} class:list={["px-back", className]}>
 	<svg
 		class="px-back__icon"
-		width="10"
-		height="10"
-		viewBox="0 0 10 10"
-		fill="currentColor"
+		width="11"
+		height="11"
+		viewBox="0 0 12 12"
+		fill="none"
+		stroke="currentColor"
+		stroke-width="1.8"
+		stroke-linecap="round"
+		stroke-linejoin="round"
 		aria-hidden="true"
 	>
-		<rect x="6" y="0" width="2" height="2"></rect>
-		<rect x="4" y="2" width="2" height="2"></rect>
-		<rect x="2" y="4" width="2" height="2"></rect>
-		<rect x="4" y="6" width="2" height="2"></rect>
-		<rect x="6" y="8" width="2" height="2"></rect>
+		<path d="M10 6H2"></path>
+		<path d="M5.5 2.5 2 6l3.5 3.5"></path>
 	</svg>
 	<span>{label}</span>
 </a>
@@ -30,16 +31,16 @@ const { href, label, class: className } = Astro.props;
 	.px-back {
 		display: inline-flex;
 		align-items: center;
-		gap: 7px;
-		font-family: var(--mono);
-		font-size: 12px;
+		gap: 6px;
+		font-size: 14px;
+		font-weight: 500;
 		color: var(--muted);
-		transition: color 100ms ease;
+		transition: color var(--dur-fast) ease;
 	}
 
 	.px-back__icon {
 		flex-shrink: 0;
-		transition: transform 100ms steps(2);
+		transition: transform var(--dur) var(--ease-out);
 	}
 
 	.px-back:hover {
@@ -47,7 +48,6 @@ const { href, label, class: className } = Astro.props;
 	}
 
 	.px-back:hover .px-back__icon {
-		transform: translateX(-2px);
-		color: var(--live);
+		transform: translateX(-3px);
 	}
 </style>

@@ -10,9 +10,7 @@ import { formatDate } from "../../utils/locale";
 import { getReadingTime } from "../../utils/reading-time";
 
 const slug = decodeSlug(Astro.params.slug);
-const termsResult = await getTaxonomyTermsWithCacheHint("tag", {
-	includeCounts: false,
-});
+const termsResult = await getTaxonomyTermsWithCacheHint("tag", { includeCounts: false });
 const term = slug ? termsResult.data.find((item) => item.slug === slug) : null;
 
 if (!term) {
@@ -53,176 +51,226 @@ const origin = (Astro.site ?? Astro.url).origin;
 ---
 
 <Base
-	title={`#${term.slug} — Notes`}
+	title={`#${term.slug} · Notes`}
 	description={`All notes tagged #${term.slug}.`}
 	canonical={`${origin}/tag/${term.slug}`}
 	robots={entries.length === 0 || cursor ? "noindex, follow" : undefined}
 >
-	<header class="band topic-head dot-grid">
-		<div class="wrap topic-head__row">
-			<div>
-				<h1 class="topic-head__title">#{term.slug}</h1>
-				<p class="topic-head__lead">
-					{term.description || `All notes filed under #${term.slug}, newest first.`}
-				</p>
+	<div class="wrap page">
+		<header class="page-head">
+			<div class="page-head__row">
+				<h1 class="page-head__title"><span class="hash">#</span>{term.slug}</h1>
+				<a href="/notes" class="page-head__back">All notes</a>
 			</div>
-			<a href="/notes" class="px-btn px-btn--sm">← All notes</a>
-		</div>
-	</header>
+			<p class="page-head__sub">
+				{term.description || `Everything filed under #${term.slug}, newest first.`}
+			</p>
+		</header>
 
-	<section class="band topic-body">
-		<div class="wrap">
-			{
-				entries.length === 0 ? (
-					<div class="empty-box">
-						<h2 class="empty-box__title">No notes for #{term.slug} yet</h2>
-						<p class="empty-box__text">Check back soon or browse the full stream.</p>
-						<a href="/notes" class="px-btn px-btn--sm">Browse all notes</a>
-					</div>
-				) : (
-					<ol class="ledger">
-						{entries.map(({ post, format, tags, readMins }) => (
-							<li class="ledger__item">
-								<a href={`/notes/${post.id}`} class="ledger__link">
-									<div class="ledger__meta">
-										<time
-											class="mono-label"
-											datetime={post.data.publishedAt?.toISOString()}
-										>
-											{post.data.publishedAt
-												? formatDate(post.data.publishedAt, "short")
-												: "Draft"}
-										</time>
-										{format && <span class="fmt-tag">{format.slug}</span>}
-									</div>
-									<div class="ledger__main">
-										<h2 class="ledger__title">{post.data.title}</h2>
-										{post.data.excerpt && (
-											<p class="ledger__excerpt">{post.data.excerpt}</p>
-										)}
-										<div class="ledger__tags">
-											{tags.map((t) => (
-												<span class="mono-label">#{t.slug}</span>
-											))}
-											<span class="mono-label">· {readMins} min</span>
-										</div>
-									</div>
-									<span class="ledger__arrow" aria-hidden="true">→</span>
-								</a>
-							</li>
-						))}
-					</ol>
-				)
-			}
+		{
+			entries.length === 0 ? (
+				<div class="empty">
+					<p>No notes tagged #{term.slug} yet.</p>
+					<a href="/notes" class="btn btn--sm">Browse notes</a>
+				</div>
+			) : (
+				<ol class="entries">
+					{entries.map(({ post, format, tags, readMins }) => (
+						<li class="entry">
+							<div class="entry__meta">
+								<time class="mono" datetime={post.data.publishedAt?.toISOString()}>
+									{post.data.publishedAt
+										? formatDate(post.data.publishedAt, "short")
+										: "Draft"}
+								</time>
+								{format && (
+									<span class:list={["fmt-pill", `fmt-pill--${format.slug}`]}>
+										{format.slug}
+									</span>
+								)}
+								<span class="mono entry__min">{readMins} min</span>
+							</div>
+							<h2 class="entry__title">
+								<a href={`/notes/${post.id}`}>{post.data.title}</a>
+							</h2>
+							{post.data.excerpt && <p class="entry__excerpt">{post.data.excerpt}</p>}
+							{tags.length > 0 && (
+								<div class="entry__tags">
+									{tags.map((t) => (
+										<a href={`/tag/${t.slug}`}>#{t.slug}</a>
+									))}
+								</div>
+							)}
+						</li>
+					))}
+				</ol>
+			)
+		}
 
-			{
-				(cursor || nextCursor) && (
-					<nav class="pager" aria-label="Pagination">
-						{cursor ? (
-							<a href={`/tag/${term.slug}`} class="px-btn px-btn--sm">← Newer</a>
-						) : (
-							<span />
-						)}
-						{nextCursor && (
-							<a
-								href={`/tag/${term.slug}?cursor=${encodeURIComponent(nextCursor)}`}
-								class="px-btn px-btn--sm px-btn--primary"
-							>
-								Older →
-							</a>
-						)}
-					</nav>
-				)
-			}
-		</div>
-	</section>
+		{
+			(cursor || nextCursor) && (
+				<nav class="pager" aria-label="Pagination">
+					{cursor ? (
+						<a href={`/tag/${term.slug}`} class="btn btn--sm">
+							Newer
+						</a>
+					) : (
+						<span />
+					)}
+					{nextCursor && (
+						<a
+							href={`/tag/${term.slug}?cursor=${encodeURIComponent(nextCursor)}`}
+							class="btn btn--sm pager__next"
+						>
+							Older
+						</a>
+					)}
+				</nav>
+			)
+		}
+	</div>
 </Base>
 
 <style>
-	.topic-head {
-		padding: clamp(2.5rem, 5vw, 4rem) 0;
+	.page {
+		max-width: 900px;
+		padding-top: clamp(2rem, 4.5vw, 3.4rem);
 	}
-	.topic-head__row {
+
+	.page-head {
+		padding-bottom: 1.2rem;
+		border-bottom: 1px solid var(--line);
+	}
+
+	.page-head__row {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: flex-end;
+		align-items: baseline;
 		justify-content: space-between;
-		gap: 20px;
+		gap: 10px 20px;
 	}
-	.topic-head__title {
-		margin: 8px 0 10px;
-		font-size: clamp(2.2rem, 5vw, 3.5rem);
-		font-weight: 650;
-		letter-spacing: -0.045em;
-		line-height: 1;
-	}
-	.topic-head__lead {
+
+	.page-head__title {
 		margin: 0;
+		font-family: var(--display);
+		font-weight: 600;
+		font-size: clamp(2.8rem, 6vw, 4.6rem);
+		line-height: 0.92;
+		letter-spacing: -0.008em;
+		color: var(--ink);
+		overflow-wrap: anywhere;
+	}
+
+	.hash {
+		color: var(--brand-text);
+	}
+
+	.page-head__back {
+		font-size: 14px;
+		font-weight: 500;
 		color: var(--muted);
+	}
+
+	.page-head__back:hover {
+		color: var(--ink);
+	}
+
+	.page-head__sub {
+		margin: 10px 0 0;
 		font-size: 16px;
+		color: var(--muted);
 	}
-	.topic-body {
-		padding: clamp(2rem, 4vw, 3.5rem) 0;
-	}
-	.ledger {
+
+	.entries {
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		border-top: 1px solid var(--ink);
+		border-top: 1px solid var(--line);
 	}
-	.ledger__item {
-		border-bottom: 1px solid var(--hair);
+
+	.entry {
+		padding: 22px 0;
+		border-bottom: 1px solid var(--line);
 	}
-	.ledger__link {
-		display: grid;
-		grid-template-columns: 165px 1fr auto;
-		gap: 12px 24px;
-		align-items: start;
-		padding: 20px 12px;
-		transition: background-color 120ms ease;
-	}
-	.ledger__link:hover {
-		background: var(--hover-bg);
-	}
-	.ledger__meta {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 8px;
-	}
-	.ledger__title {
-		margin: 0 0 6px;
-		font-size: 19px;
-		font-weight: 600;
-		letter-spacing: -0.02em;
-	}
-	.ledger__excerpt {
-		margin: 0 0 8px;
-		font-size: 14.5px;
-		color: var(--muted);
-	}
-	.ledger__tags {
+
+	.entry__meta {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px 12px;
-	}
-	.ledger__arrow {
-		font-family: var(--mono);
+		align-items: center;
+		gap: 8px 12px;
+		margin-bottom: 8px;
+		font-size: 13px;
 		color: var(--muted);
 	}
+
+	.entry__min {
+		font-size: 12px;
+		color: var(--subtle);
+	}
+
+	.entry__title {
+		margin: 0;
+		font-family: var(--display);
+		font-weight: 600;
+		font-size: clamp(1.7rem, 3vw, 2.2rem);
+		line-height: 1.03;
+		color: var(--ink);
+		max-width: 28ch;
+	}
+
+	.entry__title a {
+		transition: color var(--dur-fast) ease;
+	}
+
+	.entry__title a:hover {
+		color: var(--brand-text);
+	}
+
+	.entry__excerpt {
+		margin: 8px 0 0;
+		max-width: 64ch;
+		font-size: 16px;
+		line-height: 1.5;
+		color: var(--muted);
+	}
+
+	.entry__tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 14px;
+		margin-top: 12px;
+		font-size: 13.5px;
+	}
+
+	.entry__tags a {
+		color: var(--subtle);
+	}
+
+	.entry__tags a:hover {
+		color: var(--brand-text);
+	}
+
 	.pager {
-		margin-top: 28px;
 		display: flex;
 		justify-content: space-between;
+		margin-top: 22px;
 	}
-	@media (max-width: 720px) {
-		.ledger__link {
-			grid-template-columns: 1fr auto;
-		}
-		.ledger__meta {
-			grid-column: 1 / -1;
-			flex-direction: row;
-			align-items: center;
-		}
+
+	.pager__next {
+		margin-left: auto;
+	}
+
+	.empty {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 14px;
+		padding: 32px 0;
+		font-size: 15px;
+		color: var(--muted);
+	}
+
+	.empty p {
+		margin: 0;
 	}
 </style>

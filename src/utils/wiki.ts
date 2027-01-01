@@ -1,7 +1,7 @@
 /**
  * Obsidian-style [[wiki-links]], [[glossary]] hover definitions, and backlinks.
  *
- * Works directly on EmDash Portable Text blocks at SSR time — zero client flash.
+ * Works directly on EmDash Portable Text blocks at SSR time, zero client flash.
  */
 
 export interface WikiNoteRef {
@@ -71,13 +71,13 @@ export function transformWikiLinks(
 
 	return blocks.map((rawBlock) => {
 		if (!rawBlock || typeof rawBlock !== "object") return rawBlock;
-		const block = rawBlock as Record<string, unknown>;
+		const block = rawBlock as unknown as Record<string, unknown>;
 		if (block._type !== "block" || !Array.isArray(block.children)) {
 			return rawBlock;
 		}
 
 		const markDefs = Array.isArray(block.markDefs)
-			? [...(block.markDefs as Record<string, unknown>[])]
+			? [...(block.markDefs as unknown as Record<string, unknown>[])]
 			: [];
 		const newChildren: unknown[] = [];
 		let changed = false;
@@ -88,7 +88,7 @@ export function transformWikiLinks(
 				newChildren.push(rawChild);
 				continue;
 			}
-			const child = rawChild as Record<string, unknown>;
+			const child = rawChild as unknown as Record<string, unknown>;
 			if (child._type !== "span" || typeof child.text !== "string") {
 				newChildren.push(rawChild);
 				continue;
@@ -199,12 +199,12 @@ function extractParagraphTexts(blocks: unknown[] | undefined | null): string[] {
 	const texts: string[] = [];
 	for (const b of blocks) {
 		if (!b || typeof b !== "object") continue;
-		const block = b as Record<string, unknown>;
+		const block = b as unknown as Record<string, unknown>;
 		if (block._type === "block" && Array.isArray(block.children)) {
 			const line = block.children
 				.map((c) =>
-					c && typeof c === "object" && typeof (c as Record<string, unknown>).text === "string"
-						? ((c as Record<string, unknown>).text as string)
+					c && typeof c === "object" && typeof (c as unknown as Record<string, unknown>).text === "string"
+						? ((c as unknown as Record<string, unknown>).text as string)
 						: "",
 				)
 				.join("");
@@ -255,11 +255,11 @@ export function computeBacklinks(
 		if (!matchedSnippet && Array.isArray(note.content)) {
 			for (const b of note.content) {
 				if (!b || typeof b !== "object") continue;
-				const markDefs = (b as Record<string, unknown>).markDefs;
+				const markDefs = (b as unknown as Record<string, unknown>).markDefs;
 				if (!Array.isArray(markDefs)) continue;
 				const linksHere = markDefs.some((md) => {
 					if (!md || typeof md !== "object") return false;
-					const href = (md as Record<string, unknown>).href;
+					const href = (md as unknown as Record<string, unknown>).href;
 					return (
 						typeof href === "string" &&
 						(href === `/notes/${targetSlug}` ||
@@ -434,4 +434,82 @@ export function computeLocalGraph(
 		nodes: [...nodeMap.values()],
 		edges,
 	};
+}
+
+export interface CorpusNode {
+	id: string;
+	label: string;
+	href: string;
+	kind: "note" | "term";
+}
+
+export interface CorpusEdge {
+	source: string;
+	target: string;
+}
+
+export interface CorpusGraph {
+	nodes: CorpusNode[];
+	edges: CorpusEdge[];
+}
+
+/**
+ * Whole-notebook graph: notes linked to the notes and glossary terms they
+ * mention via [[wiki-links]]. Used by the map on the home page.
+ */
+export function computeCorpusGraph(
+	notes: WikiNoteRef[],
+	glossaryEntries: GlossaryEntry[],
+): CorpusGraph {
+	const nodeMap = new Map<string, CorpusNode>();
+	const edges: CorpusEdge[] = [];
+	const edgeSet = new Set<string>();
+
+	const noteIndex = buildNoteIndex(notes);
+	const glossaryIndex = buildGlossaryIndex(glossaryEntries);
+
+	for (const n of notes) {
+		nodeMap.set(`note:${n.slug}`, {
+			id: `note:${n.slug}`,
+			label: n.title,
+			href: `/notes/${n.slug}`,
+			kind: "note",
+		});
+	}
+	for (const g of glossaryEntries) {
+		nodeMap.set(`term:${g.slug}`, {
+			id: `term:${g.slug}`,
+			label: g.term,
+			href: `/glossary/${g.slug}`,
+			kind: "term",
+		});
+	}
+
+	const addEdge = (source: string, target: string) => {
+		if (source === target) return;
+		const key = source < target ? `${source}->${target}` : `${target}->${source}`;
+		if (edgeSet.has(key)) return;
+		edgeSet.add(key);
+		edges.push({ source, target });
+	};
+
+	for (const n of notes) {
+		for (const p of extractParagraphTexts(n.content)) {
+			WIKI_RE.lastIndex = 0;
+			let m = WIKI_RE.exec(p);
+			while (m) {
+				const key = normalizeKey(m[1]);
+				const targetNote = noteIndex.get(key);
+				const targetGloss = !targetNote ? glossaryIndex.get(key) : undefined;
+				if (targetNote && targetNote.slug !== n.slug) {
+					addEdge(`note:${n.slug}`, `note:${targetNote.slug}`);
+				} else if (targetGloss) {
+					addEdge(`note:${n.slug}`, `term:${targetGloss.slug}`);
+				}
+				m = WIKI_RE.exec(p);
+			}
+		}
+	}
+
+	return { nodes: [...nodeMap.values()], edges };
 }

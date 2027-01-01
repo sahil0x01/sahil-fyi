@@ -78,7 +78,7 @@ const seo = getSeoMeta(post, {
 const noteTitle =
 	seo.title && seo.title !== `${post.data.title} | ${siteTitle}`
 		? seo.title
-		: `${post.data.title} — sahil.fyi`;
+		: `${post.data.title} · sahil.fyi`;
 const enableMath = hasMathInPortableText(post.data.content);
 
 const readingTime = getReadingTime(post.data.content);
@@ -126,21 +126,20 @@ const allNoteRefs: WikiNoteRef[] = recentPosts.map((p) => ({
 	content: p.data.content,
 }));
 
-const glossaryEntries: GlossaryEntry[] = glossaryRes.entries.map((g) => ({
-	slug: g.id,
-	term: String((g.data as Record<string, unknown>).term || g.id),
-	aliases: ((g.data as Record<string, unknown>).aliases as string | undefined) || null,
-	definition: String((g.data as Record<string, unknown>).definition || ""),
-	category: ((g.data as Record<string, unknown>).category as string | undefined) || null,
-}));
+const glossaryEntries: GlossaryEntry[] = glossaryRes.entries.map((g) => {
+	const d = g.data as unknown as Record<string, unknown>;
+	return {
+		slug: g.id,
+		term: String(d.term || g.id),
+		aliases: (d.aliases as string | undefined) || null,
+		definition: String(d.definition || ""),
+		category: (d.category as string | undefined) || null,
+	};
+});
 
 const noteIndex = buildNoteIndex(allNoteRefs);
 const glossaryIndex = buildGlossaryIndex(glossaryEntries);
-const renderedContent = transformWikiLinks(
-	post.data.content,
-	noteIndex,
-	glossaryIndex,
-);
+const renderedContent = transformWikiLinks(post.data.content, noteIndex, glossaryIndex);
 const localGraph = computeLocalGraph(
 	post.id,
 	post.data.title,
@@ -183,11 +182,7 @@ const noteJsonLd = [
 		mainEntityOfPage: { "@type": "WebPage", "@id": noteUrl },
 		datePublished: publishedAt?.toISOString(),
 		dateModified: post.data.updatedAt.toISOString(),
-		author: {
-			"@type": "Person",
-			name: "Sahil",
-			url: origin,
-		},
+		author: { "@type": "Person", name: "Sahil", url: origin },
 		keywords: tags.map((t) => t.slug).join(", ") || undefined,
 		...(featuredImageUrl ? { image: featuredImageUrl } : {}),
 	},
@@ -218,184 +213,179 @@ const noteJsonLd = [
 	jsonLd={noteJsonLd}
 	enableMath={enableMath}
 >
-	<div class="read-progress" aria-hidden="true">
-		<div class="read-progress__fill" data-read-progress></div>
-	</div>
+	<div class="progress" aria-hidden="true"><span data-read-progress></span></div>
 
-	<article class:list={["note-ws", !hasRail && "note-ws--single"]}>
-		<div class="note-main">
-			<div class="note-topbar reveal" style="--stagger: 0">
-				<div class="note-topbar__left">
-					<a href="/notes" class="crumb">notes /</a>
-					{publishedAt && <time datetime={publishedAt.toISOString()}>{isoDate}</time>}
+	<article class:list={["note", !hasRail && "note--single"]}>
+		<div class="wrap note__grid">
+			<div class="note__main">
+				<div class="note__top">
+					<div class="note__crumb">
+						<a href="/notes" class="back">Notes</a>
+						<span class="sep">/</span>
+						{publishedAt && <time class="mono" datetime={publishedAt.toISOString()}>{isoDate}</time>}
+						{
+							format && (
+								<a
+									href={`/notes?format=${format.slug}`}
+									class:list={["fmt-pill", `fmt-pill--${format.slug}`]}
+								>
+									{format.slug}
+								</a>
+							)
+						}
+						{readingTime > 0 && <span class="note__min mono">{readingTime} min</span>}
+					</div>
+					<button type="button" class="copy-btn" data-copy-url>Copy link</button>
+				</div>
+
+				<header class="note__head">
+					<h1 class="note__title" {...post.edit.title}>{post.data.title}</h1>
 					{
-						format && (
-							<a
-								href={`/notes?format=${format.slug}`}
-								class:list={["fmt-pill", `fmt-pill--${format.slug}`]}
-							>
-								{format.slug}
-							</a>
+						post.data.excerpt && (
+							<p class="note__excerpt" {...post.edit.excerpt}>
+								{post.data.excerpt}
+							</p>
 						)
 					}
-					{readingTime > 0 && <span class="note-mins">{readingTime}m</span>}
-				</div>
-
-				<div class="note-topbar__actions">
-					<button type="button" class="action-link" data-shot-toggle>shot</button>
-					<button type="button" class="action-link" data-copy-url>copy</button>
-				</div>
-			</div>
-
-			<header class="note-head reveal" style="--stagger: 1">
-				<h1 class="note-head__title" {...post.edit.title}>
-					{post.data.title}
-				</h1>
+					{
+						tags.length > 0 && (
+							<div class="note__tags">
+								{tags.map((t) => (
+									<a href={`/tag/${t.slug}`}>#{t.slug}</a>
+								))}
+							</div>
+						)
+					}
+				</header>
 
 				{
-					post.data.excerpt && (
-						<p class="note-head__excerpt" {...post.edit.excerpt}>
-							{post.data.excerpt}
-						</p>
-					)
-				}
-
-				{
-					tags.length > 0 && (
-						<div class="note-head__tags">
-							{tags.map((t) => (
-								<a href={`/tag/${t.slug}`} class="note-tag">
-									#{t.slug}
-								</a>
-							))}
+					post.data.featured_image && (
+						<div class="note__hero" {...post.edit.featured_image}>
+							<Image
+								image={post.data.featured_image}
+								sizes="(min-width: 980px) 700px, 94vw"
+								priority
+							/>
 						</div>
 					)
 				}
-			</header>
 
-			{
-				post.data.featured_image && (
-					<div class="note-hero reveal" style="--stagger: 1" {...post.edit.featured_image}>
-						<Image
-							image={post.data.featured_image}
-							sizes="(min-width: 980px) 680px, 94vw"
-							priority
-						/>
-					</div>
-				)
-			}
+				<div class="prose" data-post-content>
+					<PortableText value={renderedContent as any} components={ptComponents} />
+				</div>
 
-			<div class="prose reveal" style="--stagger: 2" data-post-content>
-				<PortableText value={renderedContent as any} components={ptComponents} />
-			</div>
+				{
+					seriesTerm && (prevInSeries || nextInSeries) && (
+						<nav class="pager" aria-label="Series navigation">
+							{prevInSeries ? (
+								<a href={`/notes/${prevInSeries.id}`} class="pager__item">
+									<span class="pager__dir">Previous</span>
+									<span class="pager__title">{prevInSeries.data.title}</span>
+								</a>
+							) : (
+								<span />
+							)}
+							{nextInSeries && (
+								<a href={`/notes/${nextInSeries.id}`} class="pager__item pager__item--next">
+									<span class="pager__dir">Next</span>
+									<span class="pager__title">{nextInSeries.data.title}</span>
+								</a>
+							)}
+						</nav>
+					)
+				}
 
-			<div class="shot-colophon" aria-hidden="true">
-				<span>sahil.fyi/notes/{post.id}</span>
-				<span>{isoDate}</span>
-			</div>
-
-			{
-				seriesTerm && (prevInSeries || nextInSeries) && (
-					<nav class="series-pager shot-hide" aria-label="Series navigation">
-						{prevInSeries ? (
-							<a href={`/notes/${prevInSeries.id}`} class="series-pager__item">
-								<span class="series-pager__label">previous</span>
-								<span class="series-pager__title">{prevInSeries.data.title}</span>
-							</a>
-						) : (
-							<span />
-						)}
-						{nextInSeries && (
-							<a
-								href={`/notes/${nextInSeries.id}`}
-								class="series-pager__item series-pager__item--next"
-							>
-								<span class="series-pager__label">next</span>
-								<span class="series-pager__title">{nextInSeries.data.title}</span>
-							</a>
-						)}
-					</nav>
-				)
-			}
-
-			<div class="shot-hide">
 				<NewsletterBox />
+
+				{
+					otherNotes.length > 0 && (
+						<section class="more" aria-labelledby="more-notes">
+							<div class="more__head">
+								<h2 id="more-notes" class="more__title">More notes</h2>
+								<a href="/notes" class="more__all">All notes</a>
+							</div>
+							<ul class="more__list">
+								{otherNotes.map(({ post: p, format: fmt }) => (
+									<li>
+										<a href={`/notes/${p.id}`} class="more__row">
+											<time class="mono" datetime={p.data.publishedAt?.toISOString()}>
+												{p.data.publishedAt
+													? p.data.publishedAt.toISOString().slice(0, 10)
+													: "draft"}
+											</time>
+											<span class="more__name">{p.data.title}</span>
+											{fmt && <span class="fmt-pill">{fmt.slug}</span>}
+										</a>
+									</li>
+								))}
+							</ul>
+						</section>
+					)
+				}
 			</div>
 
 			{
-				otherNotes.length > 0 && (
-					<section class="recent shot-hide" aria-labelledby="more-notes">
-						<h2 id="more-notes" class="recent__label">recent notes</h2>
-						<ul class="recent__list">
-							{otherNotes.map(({ post: p, format: fmt }) => (
-								<li>
-									<a href={`/notes/${p.id}`} class="recent__row">
-										<time
-											class="recent__date"
-											datetime={p.data.publishedAt?.toISOString()}
-										>
-											{p.data.publishedAt
-												? p.data.publishedAt.toISOString().slice(0, 10)
-												: "draft"}
-										</time>
-										<span class="recent__title">{p.data.title}</span>
-										{fmt && <span class="recent__fmt">{fmt.slug}</span>}
-									</a>
-								</li>
-							))}
-						</ul>
-					</section>
+				hasRail && (
+					<aside class="rail" aria-label="Context">
+						<div class="rail__sticky">
+							{hasGraph ? (
+								<LocalGraph graph={localGraph} />
+							) : (
+								<section class="lgraph lgraph--empty" aria-label="Linked notes and terms">
+									<div class="lgraph__head">
+										<span class="lgraph__title">Linked here</span>
+										<span class="lgraph__count mono">0</span>
+									</div>
+									<div class="lgraph__void">
+										<p>No links in or out yet.</p>
+										<a href="/">See the whole map</a>
+									</div>
+								</section>
+							)}
+
+							{seriesTerm && (
+								<nav class="series" aria-label={`Series: ${seriesTerm.label}`}>
+									<div class="series__head">
+										<a href={`/series/${seriesTerm.slug}`} class="series__name">
+											{seriesTerm.label}
+										</a>
+										<span class="series__pos mono">
+											{String(seriesIndex + 1).padStart(2, "0")}/
+											{String(seriesPosts.length).padStart(2, "0")}
+										</span>
+									</div>
+									<ol class="series__list">
+										{seriesPosts.map((sp, idx) => {
+											const isCurrent = sp.id === post.id;
+											return (
+												<li class:list={[isCurrent && "is-current"]}>
+													<a
+														href={`/notes/${sp.id}`}
+														aria-current={isCurrent ? "page" : undefined}
+													>
+														<span class="series__num mono">
+															{String(idx + 1).padStart(2, "0")}
+														</span>
+														<span>{sp.data.title}</span>
+													</a>
+												</li>
+											);
+										})}
+									</ol>
+								</nav>
+							)}
+
+							{hasHeadings && (
+								<nav class="toc" data-toc aria-label="Contents">
+									<p class="toc__head">On this page</p>
+									<ol class="toc__list" data-toc-list></ol>
+								</nav>
+							)}
+						</div>
+					</aside>
 				)
 			}
 		</div>
-
-		{
-			hasRail && (
-				<aside class="inspector reveal" style="--stagger: 2" aria-label="Note graph and outline">
-					<div class="inspector__sticky">
-						{hasGraph && <LocalGraph graph={localGraph} />}
-
-						{seriesTerm && (
-							<nav class="series-box" aria-label={`Series: ${seriesTerm.label}`}>
-								<div class="series-box__head">
-									<a href={`/series/${seriesTerm.slug}`} class="series-box__title">
-										{seriesTerm.label}
-									</a>
-									<span class="series-box__pos">
-										{seriesIndex + 1}/{seriesPosts.length}
-									</span>
-								</div>
-								<ol class="series-box__list">
-									{seriesPosts.map((sp, idx) => {
-										const isCurrent = sp.id === post.id;
-										return (
-											<li class:list={[isCurrent && "is-current"]}>
-												<a
-													href={`/notes/${sp.id}`}
-													aria-current={isCurrent ? "page" : undefined}
-												>
-													<span class="series-box__num">
-														{String(idx + 1).padStart(2, "0")}
-													</span>
-													<span>{sp.data.title}</span>
-												</a>
-											</li>
-										);
-									})}
-								</ol>
-							</nav>
-						)}
-
-						{hasHeadings && (
-							<nav class="toc" data-toc>
-								<p class="toc__heading">outline</p>
-								<ol class="toc__list" data-toc-list></ol>
-							</nav>
-						)}
-					</div>
-				</aside>
-			)
-		}
 	</article>
 
 	<script>
@@ -413,12 +403,12 @@ const noteJsonLd = [
 		copyBtn?.addEventListener("click", async () => {
 			try {
 				await navigator.clipboard.writeText(window.location.href);
-				copyBtn.textContent = "copied";
+				copyBtn.textContent = "Copied";
 				const showToast = (window as unknown as { showToast?: (m: string) => void }).showToast;
-				showToast?.("link copied");
-				setTimeout(() => (copyBtn.textContent = "copy"), 1500);
+				showToast?.("Link copied");
+				setTimeout(() => (copyBtn.textContent = "Copy link"), 1500);
 			} catch {
-				copyBtn.textContent = "failed";
+				copyBtn.textContent = "Copy failed";
 			}
 		});
 
@@ -448,7 +438,6 @@ const noteJsonLd = [
 					linkMap.forEach((l) => l.removeAttribute("aria-current"));
 					activeLink.setAttribute("aria-current", "true");
 				};
-
 				const first = linkMap.values().next().value;
 				if (first) setActive(first);
 
@@ -459,7 +448,7 @@ const noteJsonLd = [
 							if (l && e.isIntersecting) setActive(l);
 						}
 					},
-					{ rootMargin: "-40px 0px -75% 0px" },
+					{ rootMargin: "-80px 0px -72% 0px" },
 				);
 				headings.forEach((h) => obs.observe(h));
 			}
@@ -468,240 +457,244 @@ const noteJsonLd = [
 </Base>
 
 <style>
-	.read-progress {
+	.progress {
 		position: fixed;
 		top: 0;
-		left: var(--rail-w);
+		left: 0;
 		right: 0;
-		height: 2px;
-		z-index: 60;
+		height: 3px;
+		z-index: 80;
 		pointer-events: none;
 	}
 
-	:global(:root[data-shot="true"]) .read-progress {
-		left: 0;
-	}
-
-	.read-progress__fill {
+	.progress span {
+		display: block;
 		height: 100%;
 		width: 0%;
-		background: var(--accent);
+		background: var(--brand);
 	}
 
-	.note-ws {
-		min-height: 100vh;
+	.note {
+		padding-top: clamp(1.6rem, 3.4vw, 2.6rem);
+	}
+
+	.note__grid {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 268px;
+		grid-template-columns: minmax(0, 1fr) 300px;
+		gap: clamp(1.6rem, 3.6vw, 3.4rem);
+		align-items: start;
 	}
 
-	.note-ws--single {
+	.note--single .note__grid {
 		grid-template-columns: minmax(0, 1fr);
 	}
 
-	.note-main {
+	.note__main {
+		min-width: 0;
 		max-width: 740px;
 		width: 100%;
-		margin: 0 auto;
-		padding: 28px clamp(18px, 3.5vw, 40px) 64px;
+		justify-self: center;
+		padding-bottom: 2rem;
 	}
 
-	.note-topbar {
+	.note__top {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 8px 16px;
-		padding-bottom: 12px;
-		margin-bottom: 20px;
-		border-bottom: 1px solid var(--hair);
-		font-family: var(--mono);
-		font-size: 11.5px;
-		color: var(--subtle);
+		padding-bottom: 14px;
+		margin-bottom: clamp(1.4rem, 3vw, 2.2rem);
+		border-bottom: 1px solid var(--line);
+		font-size: 13.5px;
+		color: var(--muted);
 	}
 
-	.note-topbar__left,
-	.note-topbar__actions {
+	.note__crumb {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 12px;
+		gap: 10px;
 	}
 
-	.crumb {
-		color: var(--muted);
+	.back {
+		color: var(--ink);
+		font-weight: 600;
 	}
 
-	.crumb:hover {
-		color: var(--accent);
+	.back:hover {
+		color: var(--brand-text);
 	}
 
-	.fmt-pill {
-		padding: 1.5px 7px;
-		border-radius: 4px;
-		background: var(--side);
-		color: var(--muted);
+	.sep {
+		color: var(--line-strong);
 	}
 
-	.fmt-pill--til {
-		background: var(--accent-soft);
-		color: var(--accent);
-	}
-
-	.fmt-pill--lab {
-		background: var(--signal-soft);
-		color: var(--signal);
-	}
-
-	.action-link {
-		background: transparent;
-		border: 0;
-		padding: 3px 7px;
-		margin: -3px -7px;
-		border-radius: var(--r-sm);
-		font: inherit;
-		color: var(--muted);
-		cursor: pointer;
-		transition:
-			color var(--dur-fast) var(--ease-out),
-			background-color var(--dur-fast) var(--ease-out);
-	}
-
-	.action-link:hover {
-		color: var(--accent);
-		background: var(--accent-soft);
-	}
-
-	.note-head {
-		padding-bottom: 16px;
-		margin-bottom: 20px;
-		border-bottom: 1px solid var(--hair);
-	}
-
-	.note-head__title {
-		margin: 0;
-		font-family: var(--display);
-		font-size: clamp(1.85rem, 3.3vw, 2.4rem);
-		font-weight: 400;
-		line-height: 1.12;
-		letter-spacing: -0.025em;
-	}
-
-	.note-head__excerpt {
-		margin: 8px 0 0;
-		font-size: 15.5px;
-		line-height: 1.55;
-		color: var(--muted);
-	}
-
-	.note-head__tags {
-		margin-top: 10px;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px 12px;
-	}
-
-	.note-tag {
-		font-family: var(--mono);
-		font-size: 11.5px;
+	.note__min {
+		font-size: 12.5px;
 		color: var(--subtle);
 	}
 
-	.note-tag:hover {
-		color: var(--accent);
+	.copy-btn {
+		border: 0;
+		background: transparent;
+		padding: 4px 8px;
+		border-radius: var(--r-xs);
+		font-size: 13.5px;
+		font-weight: 500;
+		color: var(--muted);
+		cursor: pointer;
+		transition:
+			background-color var(--dur-fast) ease,
+			color var(--dur-fast) ease;
 	}
 
-	.note-hero {
-		margin-bottom: 20px;
-		border-radius: var(--r-md);
-		border: 1px solid var(--hair);
+	.copy-btn:hover {
+		background: var(--surface-2);
+		color: var(--ink);
+	}
+
+	.note__head {
+		padding-bottom: clamp(1.2rem, 2.6vw, 1.8rem);
+		margin-bottom: clamp(1.4rem, 3vw, 2rem);
+		border-bottom: 1px solid var(--line);
+	}
+
+	.note__title {
+		margin: 0;
+		font-family: var(--display);
+		font-weight: 600;
+		font-size: clamp(2.5rem, 5.4vw, 4.4rem);
+		line-height: 0.93;
+		letter-spacing: -0.008em;
+		color: var(--ink);
+		text-wrap: balance;
+	}
+
+	.note__excerpt {
+		margin: 14px 0 0;
+		max-width: 56ch;
+		font-size: 19px;
+		line-height: 1.5;
+		color: var(--muted);
+	}
+
+	.note__tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 14px;
+		margin-top: 12px;
+		font-size: 13.5px;
+	}
+
+	.note__tags a {
+		color: var(--subtle);
+		transition: color var(--dur-fast) ease;
+	}
+
+	.note__tags a:hover {
+		color: var(--brand-text);
+	}
+
+	.note__hero {
+		margin-bottom: clamp(1.4rem, 3vw, 2rem);
+		border-radius: var(--r-lg);
+		border: 1px solid var(--line);
 		overflow: hidden;
 	}
 
-	.note-hero :global(img) {
+	.note__hero :global(img) {
 		width: 100%;
 		aspect-ratio: 2 / 1;
 		object-fit: cover;
 	}
 
-	/* Right Full-Height Inspector Pane */
-	.inspector {
-		border-left: 1px solid var(--hair);
-		background: color-mix(in srgb, var(--surface) 55%, var(--paper));
-		padding: 24px 18px;
-	}
-
-	.inspector__sticky {
+	/* Rail */
+	.rail__sticky {
 		position: sticky;
-		top: 24px;
+		top: calc(var(--bar-h) + 20px);
 		display: grid;
-		gap: 22px;
+		gap: 14px;
 	}
 
-	.series-box {
-		padding: 12px 13px;
-		border: 1px solid var(--hair);
+	.series {
+		border: 1px solid var(--line);
 		border-radius: var(--r-lg);
 		background: var(--surface);
+		overflow: hidden;
 	}
 
-	.series-box__head {
+	.series__head {
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
 		gap: 8px;
-		padding-bottom: 7px;
-		margin-bottom: 7px;
-		border-bottom: 1px solid var(--hair);
+		padding: 12px 14px;
+		border-bottom: 1px solid var(--line);
 	}
 
-	.series-box__title {
-		font-size: 12.5px;
-		font-weight: 600;
+	.series__name {
+		font-size: 14px;
+		font-weight: 700;
 		color: var(--ink);
 	}
 
-	.series-box__pos {
-		font-family: var(--mono);
-		font-size: 10.5px;
+	.series__name:hover {
+		color: var(--brand-text);
+	}
+
+	.series__pos {
+		font-size: 11.5px;
 		color: var(--subtle);
 	}
 
-	.series-box__list {
+	.series__list {
 		list-style: none;
 		margin: 0;
-		padding: 0;
+		padding: 6px;
 		display: grid;
-		gap: 5px;
+		gap: 2px;
 	}
 
-	.series-box__list a {
+	.series__list a {
 		display: grid;
-		grid-template-columns: 20px 1fr;
-		gap: 6px;
-		font-size: 12px;
-		line-height: 1.38;
+		grid-template-columns: 22px 1fr;
+		gap: 7px;
+		padding: 7px 8px;
+		border-radius: var(--r-xs);
+		font-size: 14px;
+		line-height: 1.35;
 		color: var(--muted);
+		transition:
+			color var(--dur-fast) ease,
+			background-color var(--dur-fast) ease;
 	}
 
-	.series-box__list a:hover,
-	.series-box__list li.is-current a {
+	.series__list a:hover {
 		color: var(--ink);
+		background: var(--surface-2);
 	}
 
-	.series-box__num {
-		font-family: var(--mono);
-		font-size: 10.5px;
-		color: var(--subtle);
-	}
-
-	.series-box__list li.is-current .series-box__num {
-		color: var(--accent);
-	}
-
-	.toc__heading {
-		margin: 0 0 8px;
-		font-family: var(--mono);
+	.series__num {
 		font-size: 11px;
+		color: var(--subtle);
+		padding-top: 2px;
+	}
+
+	.series__list li.is-current a {
+		color: var(--ink);
+		background: var(--brand-soft);
+		font-weight: 600;
+	}
+
+	.series__list li.is-current .series__num {
+		color: var(--brand-text);
+	}
+
+	.toc__head {
+		margin: 0 0 8px;
+		font-size: 13.5px;
+		font-weight: 600;
 		color: var(--muted);
 	}
 
@@ -709,21 +702,22 @@ const noteJsonLd = [
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		border-left: 1px solid var(--hair);
+		border-left: 1px solid var(--line);
 	}
 
 	.toc :global(.toc__link) {
 		display: block;
 		margin-left: -1px;
-		padding: 4px 0 4px 10px;
-		border-left: 1.5px solid transparent;
-		font-size: 12px;
-		line-height: 1.38;
+		padding: 5px 0 5px 12px;
+		border-left: 2px solid transparent;
+		font-size: 14px;
+		line-height: 1.35;
 		color: var(--muted);
+		transition: color var(--dur-fast) ease;
 	}
 
 	.toc :global(.toc__item--sub .toc__link) {
-		padding-left: 18px;
+		padding-left: 22px;
 	}
 
 	.toc :global(.toc__link:hover) {
@@ -731,149 +725,189 @@ const noteJsonLd = [
 	}
 
 	.toc :global(.toc__link[aria-current="true"]) {
-		border-left-color: var(--accent);
-		color: var(--accent);
-		font-weight: 550;
+		border-left-color: var(--brand);
+		color: var(--ink);
+		font-weight: 600;
 	}
 
-	/* Shot Mode polish */
-	.shot-colophon {
-		display: none;
-		margin-top: 24px;
-		padding-top: 12px;
-		border-top: 1px solid var(--hair);
+	/* Isolated graph fallback */
+	.lgraph--empty {
+		border: 1px solid var(--line);
+		border-radius: var(--r-lg);
+		background: var(--surface);
+		overflow: hidden;
+	}
+
+	.lgraph__head {
+		display: flex;
+		align-items: center;
 		justify-content: space-between;
-		font-family: var(--mono);
-		font-size: 11px;
+		padding: 12px 14px;
+		border-bottom: 1px solid var(--line);
+	}
+
+	.lgraph__title {
+		font-size: 13.5px;
+		font-weight: 600;
+		color: var(--muted);
+	}
+
+	.lgraph__count {
+		font-size: 12px;
 		color: var(--subtle);
 	}
 
-	:global(:root[data-shot="true"]) .shot-hide {
-		display: none !important;
-	}
-
-	:global(:root[data-shot="true"]) .shot-colophon {
+	.lgraph__void {
+		padding: 16px 14px;
 		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		font-size: 14px;
+		color: var(--muted);
 	}
 
-	:global(:root[data-shot="true"]) .note-topbar__actions {
-		display: none;
+	.lgraph__void p {
+		margin: 0;
 	}
 
-	/* Series pager & Recent */
-	.series-pager {
-		margin-top: 24px;
-		padding-top: 16px;
-		border-top: 1px solid var(--hair);
+	.lgraph__void a {
+		color: var(--brand-text);
+		font-weight: 600;
+	}
+
+	/* Series pager */
+	.pager {
+		margin-top: 34px;
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		gap: 12px;
 	}
 
-	.series-pager__item {
+	.pager__item {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-		padding: 10px 12px;
+		gap: 4px;
+		padding: 14px 16px;
+		border: 1px solid var(--line);
 		border-radius: var(--r-md);
-		border: 1px solid var(--hair);
 		background: var(--surface);
+		transition:
+			border-color var(--dur-fast) ease,
+			transform var(--dur) var(--ease-out);
 	}
 
-	.series-pager__item:hover {
-		border-color: var(--accent);
+	.pager__item:hover {
+		border-color: var(--brand-text);
+		transform: translateY(-2px);
 	}
 
-	.series-pager__item--next {
+	.pager__item--next {
 		text-align: right;
 	}
 
-	.series-pager__label {
-		font-family: var(--mono);
-		font-size: 11px;
-		color: var(--subtle);
+	.pager__dir {
+		font-size: 12.5px;
+		font-weight: 600;
+		color: var(--muted);
 	}
 
-	.series-pager__title {
-		font-size: 13.5px;
-		font-weight: 550;
-	}
-
-	.recent {
-		margin-top: 26px;
-		padding-top: 16px;
-		border-top: 1px solid var(--hair);
-	}
-
-	.recent__label {
-		margin: 0 0 8px;
-		font-family: var(--mono);
-		font-size: 11.5px;
-		font-weight: 500;
-		color: var(--subtle);
-	}
-
-	.recent__list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: grid;
-		gap: 2px;
-	}
-
-	.recent__row {
-		display: grid;
-		grid-template-columns: 84px minmax(0, 1fr) auto;
-		align-items: baseline;
-		gap: 12px;
-		padding: 7px 8px;
-		margin-inline: -8px;
-		border-radius: var(--r-md);
-		font-size: 13.5px;
-		transition: background-color var(--dur-fast) var(--ease-out);
-	}
-
-	.recent__row:hover {
-		background: var(--hover-bg);
-	}
-
-	.recent__date,
-	.recent__fmt {
-		font-family: var(--mono);
-		font-size: 11.5px;
-		color: var(--subtle);
-	}
-
-	.recent__title {
+	.pager__title {
+		font-family: var(--display);
+		font-weight: 600;
+		font-size: 1.35rem;
+		line-height: 1.05;
 		color: var(--ink);
 	}
 
-	@media (max-width: 1020px) {
-		.note-ws {
-			grid-template-columns: minmax(0, 1fr) 232px;
-		}
+	/* More notes */
+	.more {
+		margin-top: clamp(2.6rem, 5vw, 3.6rem);
 	}
 
-	@media (max-width: 900px) {
-		.read-progress {
-			left: 0;
-			top: var(--mast-h);
-		}
+	.more__head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 6px;
 	}
 
-	@media (max-width: 780px) {
-		.note-ws {
-			grid-template-columns: 1fr;
+	.more__title {
+		margin: 0;
+		font-family: var(--display);
+		font-weight: 600;
+		font-size: 1.7rem;
+		line-height: 1;
+		color: var(--ink);
+	}
+
+	.more__all {
+		font-size: 14px;
+		font-weight: 600;
+		color: var(--brand-text);
+	}
+
+	.more__all:hover {
+		color: var(--ink);
+	}
+
+	.more__list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		border-top: 1px solid var(--line);
+	}
+
+	.more__list li {
+		border-bottom: 1px solid var(--line);
+	}
+
+	.more__row {
+		display: flex;
+		align-items: baseline;
+		gap: 14px;
+		padding: 12px 2px;
+	}
+
+	.more__row time {
+		font-size: 12.5px;
+		color: var(--subtle);
+		flex-shrink: 0;
+	}
+
+	.more__name {
+		flex: 1;
+		min-width: 0;
+		font-family: var(--display);
+		font-weight: 600;
+		font-size: 1.3rem;
+		line-height: 1.1;
+		color: var(--ink);
+		transition: color var(--dur-fast) ease;
+	}
+
+	.more__row:hover .more__name {
+		color: var(--brand-text);
+	}
+
+	@media (max-width: 960px) {
+		.note__grid {
+			grid-template-columns: minmax(0, 1fr);
 		}
-		.inspector {
-			border-left: 0;
-			border-top: 1px solid var(--hair);
-		}
-		.inspector__sticky {
+		.rail__sticky {
 			position: static;
 		}
 		.toc {
 			display: none;
+		}
+	}
+
+	@media (max-width: 560px) {
+		.pager {
+			grid-template-columns: 1fr;
+		}
+		.pager__item--next {
+			text-align: left;
 		}
 	}
 </style>

@@ -1,65 +1,121 @@
 ---
-import { getEmDashCollection, getTermsForEntries } from "emdash";
+import {
+	getEmDashCollection,
+	getTermsForEntries,
+	getTaxonomyTermsWithCacheHint,
+} from "emdash";
 import Base from "../layouts/Base.astro";
+import NewsletterBox from "../components/NewsletterBox.astro";
+import { getReadingTime } from "../utils/reading-time";
+import { computeCorpusGraph, type GlossaryEntry, type WikiNoteRef } from "../utils/wiki";
 
-const [recentRes, glossaryRes] = await Promise.all([
+const [recentRes, allNotesRes, glossaryRes, seriesRes] = await Promise.all([
 	getEmDashCollection("posts", {
 		orderBy: { published_at: "desc" },
 		limit: 6,
 	}),
+	getEmDashCollection("posts", {
+		orderBy: { published_at: "desc" },
+		limit: 300,
+	}),
 	getEmDashCollection("glossary", { limit: 200 }).catch(() => ({
 		entries: [],
+		cacheHint: undefined,
+	})),
+	getTaxonomyTermsWithCacheHint("series", { includeCounts: false }).catch(() => ({
+		data: [],
 		cacheHint: undefined,
 	})),
 ]);
 
 if (Astro.cache?.enabled) {
 	Astro.cache.set(recentRes.cacheHint);
+	Astro.cache.set(allNotesRes.cacheHint);
 	if (glossaryRes.cacheHint) Astro.cache.set(glossaryRes.cacheHint);
+	if (seriesRes.cacheHint) Astro.cache.set(seriesRes.cacheHint);
 }
 
 const recentPosts = recentRes.entries;
-const postIds = recentPosts.map((p) => p.data.id);
-const catsByEntry = await getTermsForEntries("posts", postIds, "category");
+const allNotes = allNotesRes.entries;
+const glossary = glossaryRes.entries;
+const seriesTerms = seriesRes.data;
 
-const notesFeed = recentPosts.map((post) => {
-	const format = (catsByEntry.get(post.data.id) ?? [])[0] ?? null;
-	return { post, format };
+const recentIds = recentPosts.map((p) => p.data.id);
+const recentCats = await getTermsForEntries("posts", recentIds, "category");
+const formatOf = (id: string) => (recentCats.get(id) ?? [])[0]?.slug ?? null;
+
+const latest = recentPosts[0] ?? null;
+const latestFormat = latest ? formatOf(latest.data.id) : null;
+const latestMins = latest ? getReadingTime(latest.data.content) : 0;
+const latestDate = latest?.data.publishedAt
+	? latest.data.publishedAt.toISOString().slice(0, 10)
+	: null;
+
+const recentRows = recentPosts.slice(1, 5).map((post) => ({
+	post,
+	format: formatOf(post.data.id),
+	date: post.data.publishedAt ? post.data.publishedAt.toISOString().slice(0, 10) : "",
+}));
+
+const glossaryPreview = [...glossary]
+	.sort((a, b) =>
+		String((a.data as unknown as Record<string, unknown>).term || a.id).localeCompare(
+			String((b.data as unknown as Record<string, unknown>).term || b.id),
+		),
+	)
+	.slice(0, 6);
+
+// The map: notes + terms + the links between them.
+const noteRefs: WikiNoteRef[] = allNotes.slice(0, 120).map((p) => ({
+	slug: p.id,
+	title: p.data.title,
+	excerpt: p.data.excerpt,
+	publishedAt: p.data.publishedAt,
+	content: p.data.content,
+}));
+const glossaryEntries: GlossaryEntry[] = glossary.map((g) => {
+	const d = g.data as unknown as Record<string, unknown>;
+	return {
+		slug: g.id,
+		term: String(d.term || g.id),
+		aliases: (d.aliases as string | undefined) || null,
+		definition: String(d.definition || ""),
+		category: (d.category as string | undefined) || null,
+	};
 });
+const corpus = computeCorpusGraph(noteRefs, glossaryEntries);
+const corpusJson = JSON.stringify({
+	nodes: corpus.nodes.map((n) => ({ id: n.id, label: n.label, href: n.href, kind: n.kind })),
+	edges: corpus.edges,
+});
+
+const noteCount = allNotes.length;
+const termCount = glossary.length;
+const seriesCount = seriesTerms.length;
 
 const projects = [
 	{
 		id: "prefill",
-		num: "01",
 		name: "prefill.here",
-		tagline: "Encrypted productivity suite",
-		year: "2026",
 		summary:
-			"An open-source, end-to-end encrypted suite — Notes, Journal, Tasks, Docs, Sheets, and Drive under one key. Everything encrypts locally in the browser before it ever leaves your device.",
+			"An encrypted productivity suite: notes, journal, tasks, docs, sheets and drive under one key. Everything encrypts in the browser.",
 		live: "https://prefill.here",
 		liveLabel: "prefill.here",
 		github: "https://github.com/sahil0x01",
 	},
 	{
 		id: "lofi",
-		num: "02",
 		name: "lofi-skylines",
-		tagline: "Generative night soundscapes",
-		year: "2026",
 		summary:
-			"Pixel-art nights across fourteen cities, pairing procedurally generated tracks with weather sound beds and distant storm thunder.",
+			"Pixel-art night soundscapes for fourteen cities, generated procedurally with weather beds and distant thunder.",
 		live: "https://lofi-skylines.mrsheerluck003.workers.dev",
-		liveLabel: "open app",
+		liveLabel: "Open app",
 		github: "https://github.com/sahil0x01/lofi-skylines",
 	},
 	{
 		id: "odin",
-		num: "03",
 		name: "Odin by Example",
-		tagline: "Annotated language guide",
-		year: "2026",
-		summary:
-			"Hands-on, annotated example programs for learning the Odin programming language from the ground up.",
+		summary: "Annotated programs for learning the Odin programming language.",
 		live: "https://odinbyexample.com",
 		liveLabel: "odinbyexample.com",
 		github: "https://github.com/sahil0x01/odinbyexample",
@@ -97,732 +153,1172 @@ const homeJsonLd = [
 ---
 
 <Base
-	title="Sahil — sahil.fyi"
-	description="Sahil builds open source software in TypeScript and Rust. Creator of prefill.here. Daily notes on systems, inference, GPUs, and math."
+	title="Sahil · sahil.fyi"
+	description="Sahil builds open source software in TypeScript and Rust. Short, practical notes on systems, inference and programming languages, plus a working glossary."
 	canonical={`${origin}/`}
 	jsonLd={homeJsonLd}
 >
-	<div class="ws">
-		<!-- Interactive Blueprint Coordinate Hero -->
-		<section class="hero reveal" style="--stagger: 0" data-coord-canvas>
-			<div class="hero__glow" aria-hidden="true"></div>
-			<div class="hero__bar">
-				<span class="hero__tag">index / sahil.fyi</span>
-				<span class="hero__coords" data-coords aria-hidden="true">x 000  y 000</span>
-			</div>
+	<div class="home">
+		<!-- Hero -->
+		<section class="hero">
+			<div class="wrap hero__in">
+				<div class="hero__copy">
+					<p class="hero__status">
+						<span class="dot" aria-hidden="true"></span>
+						Currently building
+						<a href="https://prefill.here" target="_blank" rel="noopener noreferrer">prefill.here</a>
+					</p>
 
-			<div class="hero__content">
-				<h1 class="hero__title">
-					Sahil — building <em>systems, tools,</em> and a public engineering notebook.
-				</h1>
+					<h1 class="hero__title">
+						Building in public, thinking in <span class="mark">systems</span>.
+					</h1>
 
-				<p class="hero__lead">
-					Open source software in <strong>TypeScript</strong> and <strong>Rust</strong>.
-					Daily atomic notes, TILs, and reference glossary on programming languages,
-					models, GPUs, inference, and math.
-				</p>
+					<p class="hero__lead">
+						I'm Sahil, a software engineer working in TypeScript and Rust. I keep short,
+						practical notes on systems, inference and programming languages, and a
+						glossary so nothing has to be explained twice.
+					</p>
 
-				<div class="hero__actions">
-					<a href="/notes" class="btn btn--primary">open notes</a>
-					<a href="/glossary" class="btn">browse glossary</a>
+					<div class="hero__cta">
+						<a href="/notes" class="btn btn--brand">Read the notes</a>
+						<a href="/glossary" class="btn">Glossary</a>
+					</div>
+
+					<p class="hero__count mono">
+						{noteCount} notes · {termCount} terms · {seriesCount} series
+					</p>
 				</div>
-			</div>
 
-			<dl class="telemetry">
-				<div>
-					<dt>now</dt>
-					<dd>
-						<a href="https://prefill.here" target="_blank" rel="noopener noreferrer">
-							prefill.here
-						</a>
-					</dd>
-				</div>
-				<div>
-					<dt>stack</dt>
-					<dd>TypeScript / Rust</dd>
-				</div>
-				<div>
-					<dt>notes</dt>
-					<dd>{recentPosts.length} published</dd>
-				</div>
-				<div>
-					<dt>lexicon</dt>
-					<dd>{glossaryRes.entries.length} terms</dd>
-				</div>
-			</dl>
-		</section>
-
-		<!-- Interactive Project Inspector -->
-		<section id="projects" class="block reveal" style="--stagger: 2" aria-labelledby="projects-heading">
-			<div class="block__head">
-				<h2 id="projects-heading" class="block__title">01 / projects</h2>
-				<span class="block__hint">keys 1 2 3 or click</span>
-			</div>
-
-			<div class="workbench" data-project-explorer>
-				<div class="workbench__tabs" role="tablist" aria-label="Projects">
+				<div class="hero__side">
 					{
-						projects.map((p, idx) => (
-							<button
-								type="button"
-								role="tab"
-								id={`tab-${p.id}`}
-								aria-selected={idx === 0 ? "true" : "false"}
-								aria-controls={`panel-${p.id}`}
-								class:list={["wb-tab", idx === 0 && "is-active"]}
-								data-project-tab={p.id}
-							>
-								<span class="wb-tab__num">{p.num}</span>
-								<span class="wb-tab__meta">
-									<span class="wb-tab__name">{p.name}</span>
-									<span class="wb-tab__sub">{p.tagline}</span>
+						latest && (
+							<a href={`/notes/${latest.id}`} class="latest">
+								<span class="latest__date mono">{latestDate}</span>
+								<span class="latest__title">{latest.data.title}</span>
+								{latest.data.excerpt && (
+									<span class="latest__excerpt">{latest.data.excerpt}</span>
+								)}
+								<span class="latest__foot">
+									{latestFormat && <span class="fmt-pill">{latestFormat}</span>}
+									<span class="latest__min mono">{latestMins} min</span>
 								</span>
-							</button>
-						))
+							</a>
+						)
 					}
-				</div>
 
-				<div class="workbench__stage">
 					{
-						projects.map((p, idx) => (
-							<div
-								id={`panel-${p.id}`}
-								role="tabpanel"
-								aria-labelledby={`tab-${p.id}`}
-								class:list={["wb-panel", idx === 0 && "is-active"]}
-								hidden={idx !== 0}
-								data-project-panel={p.id}
-							>
-								<div class="wb-art" aria-hidden="true">
-									{p.id === "prefill" && (
-										<svg viewBox="0 0 380 132" fill="none" xmlns="http://www.w3.org/2000/svg">
-											<rect x="18" y="20" width="102" height="92" rx="5" stroke="currentColor" stroke-width="1.2" opacity="0.45" />
-											<rect x="30" y="34" width="48" height="5" rx="1" fill="currentColor" opacity="0.85" />
-											<rect x="30" y="47" width="76" height="3.5" rx="1" fill="currentColor" opacity="0.22" />
-											<rect x="30" y="56" width="62" height="3.5" rx="1" fill="currentColor" opacity="0.22" />
-											<rect x="30" y="65" width="70" height="3.5" rx="1" fill="currentColor" opacity="0.22" />
-											<rect x="30" y="86" width="36" height="12" rx="2" fill="var(--accent)" />
-
-											<path class="svg-flow" d="M128 66 H166" stroke="var(--accent)" stroke-width="1.4" stroke-dasharray="4 4" />
-											<rect x="172" y="45" width="42" height="42" rx="7" stroke="var(--accent)" stroke-width="1.4" fill="var(--paper)" />
-											<rect x="186" y="62" width="14" height="11" rx="2" fill="var(--accent)" />
-											<path d="M189 62 V57 C189 54.5 197 54.5 197 57 V62" stroke="var(--accent)" stroke-width="1.6" />
-											<path class="svg-flow" d="M220 66 H258" stroke="var(--signal)" stroke-width="1.4" stroke-dasharray="4 4" />
-
-											<rect x="264" y="26" width="96" height="80" rx="5" stroke="currentColor" stroke-width="1.2" opacity="0.35" />
-											<text x="276" y="50" font-family="monospace" font-size="9.5" fill="currentColor" opacity="0.65">a8f3 9c10</text>
-											<text x="276" y="67" font-family="monospace" font-size="9.5" fill="var(--signal)">4e2b 7d01</text>
-											<text x="276" y="84" font-family="monospace" font-size="9.5" fill="currentColor" opacity="0.65">f019 c4a2</text>
-										</svg>
-									)}
-									{p.id === "lofi" && (
-										<svg viewBox="0 0 380 132" fill="none" xmlns="http://www.w3.org/2000/svg">
-											<circle class="svg-twinkle" cx="46" cy="22" r="1.5" fill="currentColor" opacity="0.5" />
-											<circle class="svg-twinkle svg-twinkle--2" cx="144" cy="18" r="1.5" fill="var(--accent)" />
-											<circle cx="322" cy="24" r="6" fill="var(--signal)" opacity="0.85" />
-											<rect x="24" y="76" width="38" height="44" rx="1" fill="currentColor" opacity="0.18" />
-											<rect x="66" y="52" width="46" height="68" rx="1" fill="currentColor" opacity="0.72" />
-											<rect class="svg-twinkle" x="77" y="64" width="5" height="5" fill="var(--signal)" />
-											<rect x="92" y="64" width="5" height="5" fill="var(--paper)" />
-											<rect x="116" y="38" width="54" height="82" rx="1" fill="currentColor" opacity="0.5" />
-											<rect class="svg-twinkle svg-twinkle--2" x="128" y="52" width="5" height="5" fill="var(--accent)" />
-											<rect x="148" y="68" width="5" height="5" fill="var(--paper)" />
-											<rect x="174" y="64" width="40" height="56" rx="1" fill="currentColor" opacity="0.28" />
-											<rect x="218" y="46" width="50" height="74" rx="1" fill="currentColor" opacity="0.8" />
-											<rect class="svg-twinkle" x="230" y="60" width="5" height="5" fill="var(--signal)" />
-											<rect x="246" y="74" width="5" height="5" fill="var(--paper)" />
-											{/* Animated equalizer bars */}
-											<rect class="eq-bar eq-1" x="292" y="88" width="5" height="32" rx="1" fill="var(--accent)" />
-											<rect class="eq-bar eq-2" x="302" y="72" width="5" height="48" rx="1" fill="var(--accent)" />
-											<rect class="eq-bar eq-3" x="312" y="80" width="5" height="40" rx="1" fill="var(--signal)" />
-											<rect class="eq-bar eq-4" x="322" y="66" width="5" height="54" rx="1" fill="var(--accent)" />
-											<rect class="eq-bar eq-5" x="332" y="92" width="5" height="28" rx="1" fill="var(--accent)" />
-										</svg>
-									)}
-									{p.id === "odin" && (
-										<svg viewBox="0 0 380 132" fill="none" xmlns="http://www.w3.org/2000/svg">
-											<rect x="24" y="16" width="332" height="100" rx="6" stroke="currentColor" stroke-width="1.2" opacity="0.4" />
-											<line x1="24" y1="38" x2="356" y2="38" stroke="currentColor" stroke-width="1" opacity="0.18" />
-											<circle cx="38" cy="27" r="3" fill="var(--signal)" opacity="0.7" />
-											<circle cx="49" cy="27" r="3" fill="var(--accent)" opacity="0.7" />
-											<text x="64" y="30" font-family="monospace" font-size="9.5" fill="currentColor" opacity="0.6">main.odin</text>
-											<text x="40" y="60" font-family="monospace" font-size="11" fill="var(--accent)">package main</text>
-											<text x="40" y="79" font-family="monospace" font-size="11" fill="currentColor" opacity="0.7">main :: proc() &#123;</text>
-											<text x="58" y="96" font-family="monospace" font-size="11" fill="var(--signal)">fmt.println("hello, odin")</text>
-											<text x="40" y="110" font-family="monospace" font-size="11" fill="currentColor" opacity="0.7">&#125;</text>
-										</svg>
-									)}
-								</div>
-
-								<div class="wb-info">
-									<div class="wb-info__head">
-										<h3 class="wb-info__title">{p.name}</h3>
-										<span class="wb-info__year">{p.year}</span>
-									</div>
-									<p class="wb-info__desc">{p.summary}</p>
-									<div class="wb-info__links">
-										{p.live && (
-											<a
-												href={p.live}
-												target="_blank"
-												rel="noopener noreferrer"
-												class="btn btn--sm btn--primary"
-											>
-												{p.liveLabel}
-											</a>
-										)}
-										<a
-											href={p.github}
-											target="_blank"
-											rel="noopener noreferrer"
-											class="btn btn--sm"
-										>
-											source
+						recentRows.length > 0 && (
+							<ul class="recent">
+								{recentRows.map(({ post, format, date }) => (
+									<li>
+										<a href={`/notes/${post.id}`} class="recent__row">
+											<span class="recent__date mono">{date.slice(5)}</span>
+											<span class="recent__title">{post.data.title}</span>
+											{format && <span class="fmt-pill">{format}</span>}
 										</a>
-									</div>
-								</div>
-							</div>
-						))
+									</li>
+								))}
+							</ul>
+						)
 					}
 				</div>
 			</div>
 		</section>
 
-		<!-- Writing Ledger -->
-		<section class="block reveal" style="--stagger: 3" aria-labelledby="notes-heading">
-			<div class="block__head">
-				<h2 id="notes-heading" class="block__title">02 / recent writing</h2>
-				<a href="/notes" class="block__link">all notes</a>
+		<!-- Map -->
+		<section class="section" aria-labelledby="map-title">
+			<div class="wrap">
+				<header class="sec-head">
+					<div>
+						<h2 id="map-title" class="sec-head__title">The whole notebook, connected</h2>
+						<p class="sec-head__sub">
+							Notes link to each other and to glossary terms. Hover to read, click to open.
+						</p>
+					</div>
+					<div class="map-legend mono">
+						<span><i class="lg lg--note"></i>note</span>
+						<span><i class="lg lg--term"></i>term</span>
+						<span><i class="lg lg--link"></i>link</span>
+					</div>
+				</header>
+
+				<div class="map card" data-corpus>
+					<canvas class="map__canvas" role="img" aria-label="Map of all notes and glossary terms linked together"></canvas>
+					<div class="map__tip" data-corpus-tip hidden></div>
+				</div>
 			</div>
-
-			{
-				notesFeed.length === 0 ? (
-					<p class="empty-msg">No notes published yet.</p>
-				) : (
-					<ol class="ledger">
-						{notesFeed.map(({ post, format }) => {
-							const isoDate = post.data.publishedAt
-								? post.data.publishedAt.toISOString().slice(0, 10)
-								: "draft";
-							return (
-								<li class="ledger__item">
-									<a href={`/notes/${post.id}`} class="ledger__link">
-										<time
-											class="ledger__date"
-											datetime={post.data.publishedAt?.toISOString()}
-										>
-											{isoDate}
-										</time>
-										<span class="ledger__body">
-											<span class="ledger__title">{post.data.title}</span>
-											{post.data.excerpt && (
-												<span class="ledger__excerpt">{post.data.excerpt}</span>
-											)}
-										</span>
-										{format && (
-											<span class:list={["fmt-pill", `fmt-pill--${format.slug}`]}>
-												{format.slug}
-											</span>
-										)}
-									</a>
-								</li>
-							);
-						})}
-					</ol>
-				)
-			}
 		</section>
-	</div>
 
-	<script>
-		// Interactive Blueprint Coordinate Spotlight
-		const canvas = document.querySelector<HTMLElement>("[data-coord-canvas]");
-		const coordsEl = document.querySelector<HTMLElement>("[data-coords]");
-		if (canvas) {
-			canvas.addEventListener("pointermove", (e) => {
-				const r = canvas.getBoundingClientRect();
-				const x = Math.round(e.clientX - r.left);
-				const y = Math.round(e.clientY - r.top);
-				canvas.style.setProperty("--mx", `${x}px`);
-				canvas.style.setProperty("--my", `${y}px`);
-				if (coordsEl) {
-					coordsEl.textContent = `x ${String(x).padStart(3, "0")}  y ${String(y).padStart(3, "0")}`;
+		<!-- Work -->
+		<section id="work" class="section" aria-labelledby="work-title">
+			<div class="wrap">
+				<header class="sec-head">
+					<h2 id="work-title" class="sec-head__title">Work</h2>
+					<a href="https://github.com/sahil0x01" target="_blank" rel="noopener noreferrer" class="sec-head__link">
+						GitHub
+					</a>
+				</header>
+
+				<ol class="work">
+					{
+						projects.map((p) => (
+							<li class="work__item">
+								<h3 class="work__name">{p.name}</h3>
+								<p class="work__desc">{p.summary}</p>
+								<p class="work__links">
+									<a href={p.live} target="_blank" rel="noopener noreferrer">
+										{p.liveLabel}
+									</a>
+									<a href={p.github} target="_blank" rel="noopener noreferrer">
+										Source
+									</a>
+								</p>
+							</li>
+						))
+					}
+				</ol>
+			</div>
+		</section>
+
+		<!-- Notes -->
+		<section class="section" aria-labelledby="notes-title">
+			<div class="wrap">
+				<header class="sec-head">
+					<h2 id="notes-title" class="sec-head__title">Latest notes</h2>
+					<a href="/notes" class="sec-head__link">All notes</a>
+				</header>
+
+				{
+					recentPosts.length === 0 ? (
+						<p class="empty">No notes published yet.</p>
+					) : (
+						<ol class="rows">
+							{recentPosts.map((post, i) => {
+								const format = formatOf(post.data.id);
+								const mins = getReadingTime(post.data.content);
+								const date = post.data.publishedAt
+									? post.data.publishedAt.toISOString().slice(0, 10)
+									: "draft";
+								return (
+									<li>
+										<a href={`/notes/${post.id}`} class="row">
+											<span class="row__meta mono">
+												<span class="row__num">{String(i + 1).padStart(2, "0")}</span>
+												<time datetime={post.data.publishedAt?.toISOString()}>{date}</time>
+												{format && <span class="fmt-pill">{format}</span>}
+											</span>
+											<span class="row__body">
+												<span class="row__title">{post.data.title}</span>
+												{post.data.excerpt && (
+													<span class="row__excerpt">{post.data.excerpt}</span>
+												)}
+											</span>
+											<span class="row__side mono">{mins} min</span>
+										</a>
+									</li>
+								);
+							})}
+						</ol>
+					)
 				}
-			});
+			</div>
+		</section>
+
+		<!-- Glossary -->
+		{
+			glossaryPreview.length > 0 && (
+				<section class="section" aria-labelledby="glossary-title">
+					<div class="wrap">
+						<header class="sec-head">
+							<h2 id="glossary-title" class="sec-head__title">Glossary</h2>
+							<a href="/glossary" class="sec-head__link">
+								All {termCount} terms
+							</a>
+						</header>
+
+						<ul class="terms">
+							{glossaryPreview.map((g) => {
+								const data = g.data as unknown as Record<string, unknown>;
+								const term = String(data.term || g.id);
+								const def = String(data.definition || "");
+								const cat = (data.category as string | undefined) || null;
+								return (
+									<li>
+										<a href={`/glossary/${g.id}`} class="term">
+											<span class="term__head">
+												<span class="term__name">{term}</span>
+												{cat && <span class="term__cat">{cat.toLowerCase()}</span>}
+											</span>
+											<span class="term__def">{def}</span>
+										</a>
+									</li>
+								);
+							})}
+						</ul>
+					</div>
+				</section>
+			)
 		}
 
-		// Project Workbench with 1/2/3 keyboard support
-		const explorer = document.querySelector("[data-project-explorer]");
-		if (explorer) {
-			const tabs = [...explorer.querySelectorAll<HTMLButtonElement>("[data-project-tab]")];
-			const panels = [...explorer.querySelectorAll<HTMLElement>("[data-project-panel]")];
+		<div class="wrap">
+			<NewsletterBox />
+		</div>
+	</div>
 
-			function activate(id: string) {
-				tabs.forEach((t) => {
-					const active = t.dataset.projectTab === id;
-					t.classList.toggle("is-active", active);
-					t.setAttribute("aria-selected", String(active));
+	<script type="application/json" id="corpus-data" set:html={corpusJson}></script>
+
+	<script>
+		interface CorpusNodeData {
+			id: string;
+			label: string;
+			href: string;
+			kind: "note" | "term";
+		}
+		interface CorpusEdgeData {
+			source: string;
+			target: string;
+		}
+
+		const mapEl = document.querySelector<HTMLElement>("[data-corpus]");
+		if (mapEl) {
+			const raw = document.getElementById("corpus-data")?.textContent || "{}";
+			let data: { nodes: CorpusNodeData[]; edges: CorpusEdgeData[] } = { nodes: [], edges: [] };
+			try {
+				data = JSON.parse(raw);
+			} catch {
+				/* keep empty */
+			}
+			const canvas = mapEl.querySelector<HTMLCanvasElement>("canvas");
+			const tip = mapEl.querySelector<HTMLElement>("[data-corpus-tip]");
+			const ctx = canvas?.getContext("2d");
+			const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+			if (canvas && ctx) {
+				let W = 0;
+				let H = 0;
+				let dpr = 1;
+
+				interface Plot extends CorpusNodeData {
+					x: number;
+					y: number;
+					vx: number;
+					vy: number;
+					r: number;
+					degree: number;
+				}
+
+				const neighbors = new Map<string, Set<string>>();
+				const degree = new Map<string, number>();
+				for (const e of data.edges) {
+					if (!neighbors.has(e.source)) neighbors.set(e.source, new Set());
+					if (!neighbors.has(e.target)) neighbors.set(e.target, new Set());
+					neighbors.get(e.source)!.add(e.target);
+					neighbors.get(e.target)!.add(e.source);
+					degree.set(e.source, (degree.get(e.source) ?? 0) + 1);
+					degree.set(e.target, (degree.get(e.target) ?? 0) + 1);
+				}
+
+				let plots: Plot[] = [];
+				const byId = new Map<string, Plot>();
+				let hovered: Plot | null = null;
+				let dragged: Plot | null = null;
+
+				const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+
+				const probe = document.createElement("span");
+				probe.setAttribute("aria-hidden", "true");
+				probe.style.cssText = "position:absolute;visibility:hidden;pointer-events:none;";
+				document.body.appendChild(probe);
+				function cssVar(name: string, fallback: string) {
+					probe.style.color = "var(" + name + ")";
+					return getComputedStyle(probe).color || fallback;
+				}
+				function palette() {
+					return {
+						ink: cssVar("--ink", "#0b0d11"),
+						muted: cssVar("--muted", "#59616e"),
+						subtle: cssVar("--subtle", "#646c7a"),
+						line: cssVar("--line", "#dde1e8"),
+						lineStrong: cssVar("--line-strong", "#c2c8d2"),
+						surface: cssVar("--surface", "#ffffff"),
+						brand: cssVar("--brand", "#2433f0"),
+						paper: cssVar("--paper", "#f3f4f6"),
+					};
+				}
+
+				function withAlpha(color: string, alpha: number) {
+					ctx!.save();
+					ctx!.fillStyle = "#000";
+					ctx!.fillStyle = color;
+					const resolved = ctx!.fillStyle as string;
+					ctx!.restore();
+					if (resolved.startsWith("#")) {
+						const h = resolved.slice(1);
+						const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+						return `rgba(${parseInt(full.slice(0, 2), 16)}, ${parseInt(full.slice(2, 4), 16)}, ${parseInt(full.slice(4, 6), 16)}, ${alpha})`;
+					}
+					return resolved;
+				}
+
+				function layout() {
+					const rect = mapEl!.getBoundingClientRect();
+					W = Math.max(280, Math.round(rect.width));
+					H = Math.round(Math.max(340, Math.min(500, W * 0.4)));
+					dpr = Math.min(window.devicePixelRatio || 1, 2);
+					canvas!.width = Math.round(W * dpr);
+					canvas!.height = Math.round(H * dpr);
+					canvas!.style.width = `${W}px`;
+					canvas!.style.height = `${H}px`;
+					ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+					const cx = W / 2;
+					const cy = H / 2;
+					const R = Math.min(W, H) * 0.4;
+					const total = Math.max(data.nodes.length, 1);
+
+					plots = data.nodes.map((n, i) => {
+						const t = (i + 0.5) / total;
+						const angle = i * GOLDEN;
+						const radius = R * Math.sqrt(t) * 0.92;
+						return {
+							...n,
+							x: cx + Math.cos(angle) * radius,
+							y: cy + Math.sin(angle) * radius,
+							vx: 0,
+							vy: 0,
+							r: n.kind === "term" ? Math.max(3.6, Math.min(4.6, W / 260)) : Math.max(4.4, Math.min(5.6, W / 220)),
+							degree: degree.get(n.id) ?? 0,
+						};
+					});
+					byId.clear();
+					plots.forEach((p) => byId.set(p.id, p));
+				}
+
+				let temp = 0;
+
+				function step() {
+					const n = plots.length;
+					if (n < 2) return;
+					const k = Math.sqrt((W * H) / n) * 0.78;
+					const cx = W / 2;
+					const cy = H / 2;
+					const dxs = new Float64Array(n);
+					const dys = new Float64Array(n);
+					const index = new Map<string, number>();
+					plots.forEach((p, i) => index.set(p.id, i));
+
+					for (let i = 0; i < n; i++) {
+						for (let j = i + 1; j < n; j++) {
+							let dx = plots[i].x - plots[j].x;
+							let dy = plots[i].y - plots[j].y;
+							let d = Math.hypot(dx, dy);
+							if (d < 0.5) {
+								dx = Math.random() - 0.5;
+								dy = Math.random() - 0.5;
+								d = 0.5;
+							}
+							const f = (k * k) / d / 16;
+							dxs[i] += (dx / d) * f;
+							dys[i] += (dy / d) * f;
+							dxs[j] -= (dx / d) * f;
+							dys[j] -= (dy / d) * f;
+						}
+					}
+
+					for (const e of data.edges) {
+						const ai = index.get(e.source);
+						const bi = index.get(e.target);
+						if (ai === undefined || bi === undefined) continue;
+						const a = plots[ai];
+						const b = plots[bi];
+						const dx = b.x - a.x;
+						const dy = b.y - a.y;
+						const d = Math.max(1, Math.hypot(dx, dy));
+						const f = (d * d) / k / 16;
+						dxs[ai] += (dx / d) * f;
+						dys[ai] += (dy / d) * f;
+						dxs[bi] -= (dx / d) * f;
+						dys[bi] -= (dy / d) * f;
+					}
+
+					for (let i = 0; i < n; i++) {
+						const p = plots[i];
+						dxs[i] += (cx - p.x) * 0.06;
+						dys[i] += (cy - p.y) * 0.06;
+						const dist = Math.hypot(dxs[i], dys[i]);
+						if (dist > 0 && !(p === dragged)) {
+							const lim = Math.min(dist, temp) / dist;
+							p.x += dxs[i] * lim;
+							p.y += dys[i] * lim;
+						}
+						const pad = 22;
+						p.x = Math.max(pad, Math.min(W - pad, p.x));
+						p.y = Math.max(pad, Math.min(H - pad, p.y));
+					}
+					temp *= 0.955;
+				}
+
+				function draw() {
+					const p = palette();
+					ctx!.clearRect(0, 0, W, H);
+
+					// edges
+					for (const e of data.edges) {
+						const a = byId.get(e.source);
+						const b = byId.get(e.target);
+						if (!a || !b) continue;
+						const hot = hovered && (hovered.id === a.id || hovered.id === b.id);
+						const isTermEdge = a.kind === "term" || b.kind === "term";
+						ctx!.save();
+						ctx!.beginPath();
+						ctx!.moveTo(a.x, a.y);
+						ctx!.lineTo(b.x, b.y);
+						if (hot) {
+							ctx!.strokeStyle = p.brand;
+							ctx!.globalAlpha = 0.9;
+							ctx!.lineWidth = 1.4;
+						} else if (isTermEdge) {
+							ctx!.strokeStyle = p.brand;
+							ctx!.globalAlpha = hovered ? 0.08 : 0.22;
+							ctx!.lineWidth = 1;
+						} else {
+							ctx!.strokeStyle = p.lineStrong;
+							ctx!.globalAlpha = hovered ? 0.25 : 0.8;
+							ctx!.lineWidth = 1;
+						}
+						ctx!.stroke();
+						ctx!.restore();
+					}
+
+					// nodes
+					for (const n of plots) {
+						const hot = hovered?.id === n.id;
+						const near = hovered ? neighbors.get(hovered.id)?.has(n.id) : false;
+						const dim = hovered && !hot && !near;
+						ctx!.save();
+						ctx!.globalAlpha = dim ? 0.22 : 1;
+
+						if (n.kind === "term") {
+							const s = n.r * 2 + (hot ? 2.5 : 0);
+							ctx!.beginPath();
+							ctx!.roundRect(n.x - s / 2, n.y - s / 2, s, s, 2);
+							ctx!.fillStyle = p.brand;
+							ctx!.fill();
+						} else {
+							ctx!.beginPath();
+							ctx!.arc(n.x, n.y, n.r + (hot ? 2 : 0), 0, Math.PI * 2);
+							ctx!.fillStyle = hot ? p.brand : p.ink;
+							ctx!.fill();
+						}
+
+						if (hot) {
+							ctx!.beginPath();
+							ctx!.arc(n.x, n.y, n.r + 9, 0, Math.PI * 2);
+							ctx!.strokeStyle = withAlpha(p.brand, 0.45);
+							ctx!.lineWidth = 1.5;
+							ctx!.stroke();
+						}
+						ctx!.restore();
+					}
+
+					// With a small notebook, label every node.
+					if (plots.length <= 26 && W >= 480) {
+						ctx!.save();
+						ctx!.font = '500 12px "Barlow", ui-sans-serif, sans-serif';
+						ctx!.textAlign = "center";
+						ctx!.textBaseline = "top";
+						for (const n of plots) {
+							const hot = hovered?.id === n.id;
+							const text = n.label.length > 22 ? n.label.slice(0, 21).trimEnd() + "…" : n.label;
+							const ly = Math.min(H - 16, n.y + n.r + 7);
+							ctx!.fillStyle = hot ? p.ink : n.kind === "term" ? p.brand : p.muted;
+							ctx!.fillText(text, n.x, ly);
+						}
+						ctx!.restore();
+					}
+				}
+
+				function settle(frames = 240) {
+					temp = Math.max(W, H) * 0.16;
+					const n = Math.min(frames, 260);
+					for (let i = 0; i < n; i++) step();
+					draw();
+				}
+
+				layout();
+				if (reduce) {
+					settle(260);
+				} else {
+					requestAnimationFrame(() => settle(240));
+				}
+
+				function hitTest(x: number, y: number): Plot | null {
+					let best: Plot | null = null;
+					let bestD = 16;
+					for (const n of plots) {
+						const d = Math.hypot(n.x - x, n.y - y);
+						if (d < bestD) {
+							best = n;
+							bestD = d;
+						}
+					}
+					return best;
+				}
+
+				function showTip(n: Plot | null) {
+					if (!tip) return;
+					if (!n) {
+						tip.hidden = true;
+						return;
+					}
+					tip.hidden = false;
+					const kind = n.kind === "term" ? "Glossary term" : "Note";
+					tip.innerHTML = `<span class="map__tip-kind">${kind}</span><span class="map__tip-label"></span>`;
+					const label = tip.querySelector<HTMLElement>(".map__tip-label");
+					if (label) label.textContent = n.label;
+					const tx = Math.max(90, Math.min(W - 90, n.x));
+					const ty = Math.max(52, n.y - 14);
+					tip.style.left = `${tx}px`;
+					tip.style.top = `${ty}px`;
+				}
+
+				function pos(e: PointerEvent) {
+					const r = canvas!.getBoundingClientRect();
+					return { x: e.clientX - r.left, y: e.clientY - r.top };
+				}
+
+				canvas.addEventListener("pointermove", (e) => {
+					const { x, y } = pos(e);
+					if (dragged) {
+						dragged.x = Math.max(14, Math.min(W - 14, x));
+						dragged.y = Math.max(14, Math.min(H - 14, y));
+						dragged.vx = 0;
+						dragged.vy = 0;
+						draw();
+						return;
+					}
+					const hit = hitTest(x, y);
+					if (hit !== hovered) {
+						hovered = hit;
+						canvas.style.cursor = hit ? "pointer" : "default";
+						showTip(hit);
+						draw();
+					}
 				});
-				panels.forEach((p) => {
-					const active = p.dataset.projectPanel === id;
-					p.classList.toggle("is-active", active);
-					p.hidden = !active;
+
+				canvas.addEventListener("pointerdown", (e) => {
+					const { x, y } = pos(e);
+					const hit = hitTest(x, y);
+					if (hit) {
+						dragged = hit;
+						canvas.setPointerCapture(e.pointerId);
+					}
+				});
+
+				canvas.addEventListener("pointerup", (e) => {
+					if (!dragged) return;
+					const { x, y } = pos(e);
+					const node = dragged;
+					dragged = null;
+					canvas.style.cursor = "pointer";
+					const moved = Math.hypot(node.x - x, node.y - y) > 6;
+					if (!moved && node.href) window.location.href = node.href;
+				});
+
+				canvas.addEventListener("pointerleave", () => {
+					if (dragged) return;
+					hovered = null;
+					showTip(null);
+					draw();
+				});
+
+				let lastW = W;
+				new ResizeObserver(() => {
+					const w = Math.round(mapEl!.getBoundingClientRect().width);
+					if (w === lastW) return;
+					lastW = w;
+					layout();
+					settle(110);
+				}).observe(mapEl);
+
+				new MutationObserver(() => draw()).observe(document.documentElement, {
+					attributes: true,
+					attributeFilter: ["class"],
 				});
 			}
-
-			tabs.forEach((tab) => {
-				tab.addEventListener("click", () => {
-					if (tab.dataset.projectTab) activate(tab.dataset.projectTab);
-				});
-			});
-
-			document.addEventListener("keydown", (e) => {
-				const t = e.target as HTMLElement | null;
-				if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
-				if (e.metaKey || e.ctrlKey || e.altKey) return;
-				const idx = Number(e.key) - 1;
-				if (idx >= 0 && idx < tabs.length && tabs[idx].dataset.projectTab) {
-					activate(tabs[idx].dataset.projectTab!);
-				}
-			});
 		}
 	</script>
 </Base>
 
 <style>
-	.ws {
-		max-width: 920px;
-		margin: 0 auto;
-		padding: 28px clamp(18px, 3.5vw, 40px) 64px;
-		display: grid;
-		gap: 36px;
+	.home {
+		padding-bottom: 1rem;
 	}
 
-	/* Interactive Blueprint Coordinate Hero */
+	/* ── Hero ─────────────────────────────────────────────── */
 	.hero {
-		position: relative;
-		overflow: hidden;
-		border: 1px solid var(--hair);
-		border-radius: var(--r-lg);
-		background-color: var(--surface);
-		background-image: radial-gradient(
-			color-mix(in srgb, var(--ink) 11%, transparent) 1px,
-			transparent 1px
-		);
-		background-size: 20px 20px;
+		padding: clamp(2.4rem, 5.5vw, 4.8rem) 0 clamp(2rem, 4.5vw, 3.4rem);
 	}
 
-	.hero__glow {
-		position: absolute;
-		inset: 0;
-		pointer-events: none;
-		background: radial-gradient(
-			340px circle at var(--mx, 70%) var(--my, 30%),
-			var(--accent-soft),
-			transparent 70%
-		);
-		opacity: 0.9;
-	}
-
-	.hero__bar {
-		position: relative;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding: 9px 18px;
-		border-bottom: 1px solid var(--hair);
-		background: color-mix(in srgb, var(--side) 75%, transparent);
-		font-family: var(--mono);
-		font-size: 11px;
-		color: var(--subtle);
-	}
-
-	.hero__coords {
-		font-variant-numeric: tabular-nums;
-	}
-
-	.hero__content {
-		position: relative;
-		padding: clamp(24px, 4vw, 38px) clamp(20px, 3.5vw, 32px) 26px;
-	}
-
-	.hero__title {
-		margin: 0 0 14px;
-		font-family: var(--display);
-		font-size: clamp(2rem, 4.2vw, 2.95rem);
-		font-weight: 400;
-		line-height: 1.08;
-		letter-spacing: -0.025em;
-		max-width: 22ch;
-	}
-
-	.hero__title em {
-		font-style: italic;
-		color: var(--accent);
-	}
-
-	.hero__lead {
-		margin: 0 0 22px;
-		font-size: 15.5px;
-		line-height: 1.62;
-		color: var(--muted);
-		max-width: 56ch;
-	}
-
-	.hero__lead strong {
-		color: var(--ink);
-		font-weight: 550;
-	}
-
-	.hero__actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 10px;
-	}
-
-	.telemetry {
-		position: relative;
-		margin: 0;
+	.hero__in {
 		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		border-top: 1px solid var(--hair);
-		background: color-mix(in srgb, var(--surface) 92%, transparent);
-	}
-
-	.telemetry > div {
-		padding: 11px 18px;
-		border-right: 1px solid var(--hair);
-	}
-
-	.telemetry > div:last-child {
-		border-right: 0;
-	}
-
-	.telemetry dt {
-		font-family: var(--mono);
-		font-size: 10.5px;
-		color: var(--subtle);
-		margin-bottom: 2px;
-	}
-
-	.telemetry dd {
-		margin: 0;
-		font-family: var(--mono);
-		font-size: 12.5px;
-		font-weight: 500;
-		color: var(--ink);
-		font-variant-numeric: tabular-nums;
-	}
-
-	.telemetry dd a {
-		color: var(--accent);
-	}
-
-	.telemetry dd a:hover {
-		text-decoration: underline;
-		text-underline-offset: 3px;
-	}
-
-	/* Section Blocks */
-	.block__head {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 16px;
-		padding-bottom: 10px;
-		margin-bottom: 16px;
-		border-bottom: 1px solid var(--hair);
-	}
-
-	.block__title {
-		margin: 0;
-		font-family: var(--mono);
-		font-size: 12px;
-		font-weight: 600;
-		color: var(--ink);
-	}
-
-	.block__hint,
-	.block__link {
-		font-family: var(--mono);
-		font-size: 11.5px;
-		color: var(--subtle);
-	}
-
-	.block__link {
-		color: var(--accent);
-	}
-
-	.block__link:hover {
-		text-decoration: underline;
-		text-underline-offset: 3px;
-	}
-
-	/* Project Workbench */
-	.workbench {
-		display: grid;
-		grid-template-columns: 240px minmax(0, 1fr);
-		gap: 18px;
+		grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+		gap: clamp(2rem, 4.5vw, 4rem);
 		align-items: start;
 	}
 
-	.workbench__tabs {
-		display: grid;
-		gap: 6px;
-	}
-
-	.wb-tab {
-		appearance: none;
-		background: transparent;
-		border: 1px solid var(--hair);
-		border-radius: var(--r-md);
-		padding: 11px 12px;
-		width: 100%;
-		text-align: left;
-		display: grid;
-		grid-template-columns: 24px 1fr;
+	.hero__status {
+		display: inline-flex;
+		align-items: center;
 		gap: 8px;
-		align-items: baseline;
-		cursor: pointer;
-		color: var(--muted);
-		transition:
-			background-color var(--dur-fast) var(--ease-out),
-			border-color var(--dur-fast) var(--ease-out),
-			color var(--dur-fast) var(--ease-out);
-	}
-
-	.wb-tab:hover {
-		background: var(--hover-bg);
-		color: var(--ink);
-	}
-
-	.wb-tab.is-active {
-		background: var(--surface);
-		border-color: var(--accent);
-		color: var(--ink);
-	}
-
-	.wb-tab__num {
-		font-family: var(--mono);
-		font-size: 11px;
-		color: var(--subtle);
-	}
-
-	.wb-tab.is-active .wb-tab__num {
-		color: var(--accent);
-	}
-
-	.wb-tab__meta {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-	}
-
-	.wb-tab__name {
+		margin: 0 0 1.4rem;
 		font-size: 14px;
-		font-weight: 600;
-	}
-
-	.wb-tab__sub {
-		font-size: 12px;
-		color: var(--subtle);
-	}
-
-	.workbench__stage {
-		border: 1px solid var(--hair);
-		border-radius: var(--r-lg);
-		background: var(--surface);
-		padding: 18px;
-	}
-
-	.wb-panel.is-active {
-		animation: enter 240ms var(--ease-spring) both;
-	}
-
-	.wb-art {
-		border: 1px solid var(--hair);
-		border-radius: var(--r-md);
-		background: var(--code-bg);
-		padding: 10px;
-		margin-bottom: 14px;
-		color: var(--ink);
-	}
-
-	.wb-art svg {
-		width: 100%;
-		height: auto;
-		display: block;
-		max-height: 132px;
-	}
-
-	.svg-flow {
-		animation: dashFlow 1.5s linear infinite;
-	}
-
-	@keyframes dashFlow {
-		to { stroke-dashoffset: -16; }
-	}
-
-	.svg-twinkle {
-		animation: twinkle 3s ease-in-out infinite;
-	}
-
-	.svg-twinkle--2 {
-		animation-delay: 1.3s;
-	}
-
-	@keyframes twinkle {
-		0%, 100% { opacity: 0.95; }
-		50% { opacity: 0.25; }
-	}
-
-	.eq-bar {
-		transform-origin: bottom;
-		transform-box: fill-box;
-		animation: eqPulse 1.4s ease-in-out infinite alternate;
-	}
-
-	.eq-2 { animation-delay: 0.2s; }
-	.eq-3 { animation-delay: 0.45s; }
-	.eq-4 { animation-delay: 0.1s; }
-	.eq-5 { animation-delay: 0.6s; }
-
-	@keyframes eqPulse {
-		from { transform: scaleY(0.4); }
-		to { transform: scaleY(1); }
-	}
-
-	.wb-info__head {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 12px;
-		margin-bottom: 6px;
-	}
-
-	.wb-info__title {
-		margin: 0;
-		font-family: var(--display);
-		font-size: 21px;
 		font-weight: 500;
-	}
-
-	.wb-info__year {
-		font-family: var(--mono);
-		font-size: 11.5px;
-		color: var(--subtle);
-	}
-
-	.wb-info__desc {
-		margin: 0 0 14px;
-		font-size: 14px;
-		line-height: 1.58;
 		color: var(--muted);
 	}
 
-	.wb-info__links {
+	.dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 999px;
+		background: var(--ok);
+		box-shadow: 0 0 0 3px var(--ok-soft);
+	}
+
+	.hero__status a {
+		color: var(--ink);
+		font-weight: 600;
+		text-decoration: underline;
+		text-decoration-thickness: 1.5px;
+		text-underline-offset: 3px;
+		text-decoration-color: color-mix(in srgb, var(--ink) 30%, transparent);
+	}
+
+	.hero__status a:hover {
+		color: var(--brand-text);
+		text-decoration-color: currentColor;
+	}
+
+	.hero__title {
+		margin: 0 0 1.3rem;
+		font-family: var(--display);
+		font-weight: 600;
+		font-size: clamp(3.4rem, 7.6vw, 6.8rem);
+		line-height: 0.91;
+		letter-spacing: -0.008em;
+		color: var(--ink);
+		max-width: 14ch;
+		text-wrap: balance;
+	}
+
+	.hero__lead {
+		margin: 0 0 1.8rem;
+		max-width: 46ch;
+		font-size: 18px;
+		line-height: 1.55;
+		color: var(--muted);
+	}
+
+	.hero__cta {
 		display: flex;
-		gap: 8px;
+		flex-wrap: wrap;
+		gap: 10px;
+		margin-bottom: 1.6rem;
 	}
 
-	/* Writing Ledger */
-	.ledger {
-		list-style: none;
+	.hero__count {
 		margin: 0;
-		padding: 0;
-	}
-
-	.ledger__item + .ledger__item {
-		border-top: 1px solid var(--hair);
-	}
-
-	.ledger__link {
-		position: relative;
-		display: grid;
-		grid-template-columns: 92px minmax(0, 1fr) auto;
-		gap: 6px 16px;
-		align-items: baseline;
-		padding: 11px 12px;
-		margin-inline: -12px;
-		border-radius: var(--r-md);
-		transition: background-color var(--dur-fast) var(--ease-out);
-	}
-
-	.ledger__link:hover {
-		background: var(--hover-bg);
-	}
-
-	.ledger__date {
-		font-family: var(--mono);
-		font-size: 12px;
+		font-size: 12.5px;
 		color: var(--subtle);
 	}
 
-	.ledger__body {
+	/* Latest note card */
+	.hero__side {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: 12px;
 		min-width: 0;
 	}
 
-	.ledger__title {
-		font-size: 14.5px;
-		font-weight: 550;
-		color: var(--ink);
+	.hero__copy {
+		min-width: 0;
 	}
 
-	.ledger__excerpt {
-		font-size: 13px;
-		color: var(--muted);
+	.latest {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		padding: 22px 22px 20px;
+		border-radius: var(--r-xl);
+		background: var(--brand);
+		color: var(--on-brand);
+		min-height: 250px;
+		transition:
+			transform var(--dur) var(--ease-out),
+			box-shadow var(--dur) var(--ease-out),
+			background-color var(--dur-fast) ease;
+	}
+
+	.latest:hover {
+		background: var(--brand-hover);
+		transform: translateY(-2px);
+		box-shadow: var(--shadow-lg);
+	}
+
+	.latest:active {
+		transform: translateY(0);
+	}
+
+	.latest__date {
+		font-size: 12.5px;
+		color: color-mix(in srgb, var(--on-brand) 78%, transparent);
+	}
+
+	.latest__title {
+		font-family: var(--display);
+		font-weight: 600;
+		font-size: clamp(1.9rem, 3.1vw, 2.5rem);
+		line-height: 1;
+		letter-spacing: -0.004em;
+		color: var(--on-brand);
+	}
+
+	.latest__excerpt {
+		font-size: 14.5px;
+		line-height: 1.5;
+		color: color-mix(in srgb, var(--on-brand) 82%, transparent);
 		display: -webkit-box;
-		-webkit-line-clamp: 1;
+		-webkit-line-clamp: 2;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 	}
 
-	.fmt-pill {
-		font-family: var(--mono);
-		font-size: 11px;
-		padding: 2px 7px;
-		border-radius: 4px;
-		background: var(--side);
+	.latest__foot {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin-top: auto;
+		padding-top: 10px;
+	}
+
+	.latest .fmt-pill {
+		background: color-mix(in srgb, var(--on-brand) 18%, transparent);
+		color: var(--on-brand);
+	}
+
+	.latest__min {
+		font-size: 12px;
+		color: color-mix(in srgb, var(--on-brand) 78%, transparent);
+	}
+
+	.recent {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+	}
+
+	.recent__row {
+		display: flex;
+		align-items: baseline;
+		gap: 12px;
+		min-width: 0;
+		padding: 11px 4px;
+		border-bottom: 1px solid var(--line);
+		color: var(--ink);
+	}
+
+	.recent li:first-child .recent__row {
+		border-top: 1px solid var(--line);
+	}
+
+	.recent__date {
+		font-size: 12px;
+		color: var(--subtle);
+		flex-shrink: 0;
+	}
+
+	.recent__title {
+		font-size: 15px;
+		font-weight: 500;
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		transition: color var(--dur-fast) ease;
+	}
+
+	.recent li {
+		min-width: 0;
+	}
+
+	.recent__row:hover .recent__title {
+		color: var(--brand-text);
+	}
+
+	/* ── Sections ─────────────────────────────────────────── */
+	.section {
+		margin-top: clamp(3.2rem, 7vw, 5.5rem);
+	}
+
+	.sec-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 10px 24px;
+		margin-bottom: 1.2rem;
+	}
+
+	.sec-head__title {
+		margin: 0;
+		font-family: var(--display);
+		font-weight: 600;
+		font-size: clamp(2rem, 3.6vw, 2.7rem);
+		line-height: 1;
+		letter-spacing: -0.004em;
+		color: var(--ink);
+	}
+
+	.sec-head__sub {
+		margin: 8px 0 0;
+		max-width: 60ch;
+		font-size: 15.5px;
 		color: var(--muted);
 	}
 
-	.fmt-pill--til {
-		background: var(--accent-soft);
-		color: var(--accent);
+	.sec-head__link {
+		font-size: 14.5px;
+		font-weight: 600;
+		color: var(--brand-text);
+		white-space: nowrap;
 	}
 
-	.fmt-pill--lab {
-		background: var(--signal-soft);
-		color: var(--signal);
+	.sec-head__link:hover {
+		color: var(--ink);
 	}
 
-	.empty-msg {
-		font-family: var(--mono);
-		font-size: 13px;
+	/* ── Map ──────────────────────────────────────────────── */
+	.map-legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 14px;
+		font-size: 12px;
 		color: var(--muted);
 	}
 
-	@media (max-width: 760px) {
-		.telemetry {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-		.telemetry > div:nth-child(2) {
-			border-right: 0;
-		}
-		.telemetry > div:nth-child(-n + 2) {
-			border-bottom: 1px solid var(--hair);
-		}
-		.workbench {
+	.map-legend span {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.lg {
+		display: inline-block;
+	}
+
+	.lg--note {
+		width: 8px;
+		height: 8px;
+		border-radius: 999px;
+		background: var(--ink);
+	}
+
+	.lg--term {
+		width: 8px;
+		height: 8px;
+		border-radius: 2px;
+		background: var(--brand);
+	}
+
+	.lg--link {
+		width: 14px;
+		height: 1px;
+		background: var(--line-strong);
+	}
+
+	.map {
+		position: relative;
+		overflow: hidden;
+		border-radius: var(--r-xl);
+		background-color: var(--surface);
+		background-image: radial-gradient(
+			color-mix(in srgb, var(--line-strong) 55%, transparent) 1px,
+			transparent 1px
+		);
+		background-size: 18px 18px;
+	}
+
+	.map__canvas {
+		display: block;
+		width: 100%;
+		touch-action: manipulation;
+	}
+
+	.map__tip {
+		position: absolute;
+		z-index: 2;
+		transform: translate(-50%, -100%);
+		display: flex;
+		flex-direction: column;
+		gap: 1px;
+		max-width: 260px;
+		padding: 7px 10px;
+		border-radius: var(--r-sm);
+		background: var(--ink);
+		color: var(--paper);
+		box-shadow: var(--shadow-lg);
+		pointer-events: none;
+	}
+
+	.map__tip[hidden] {
+		display: none;
+	}
+
+	.map__tip :global(.map__tip-kind) {
+		font-size: 12px;
+		font-weight: 500;
+		color: color-mix(in srgb, var(--paper) 68%, transparent);
+	}
+
+	.map__tip :global(.map__tip-label) {
+		font-size: 13.5px;
+		font-weight: 600;
+		line-height: 1.3;
+	}
+
+	/* ── Work ───────────────────────────────────────────── */
+	.work {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		border-top: 1px solid var(--line);
+	}
+
+	.work__item {
+		display: grid;
+		grid-template-columns: minmax(0, 230px) minmax(0, 1fr) auto;
+		gap: 10px 28px;
+		align-items: baseline;
+		padding: 20px 4px;
+		border-bottom: 1px solid var(--line);
+		transition: background-color var(--dur-fast) ease;
+	}
+
+	.work__item:hover {
+		background: var(--surface);
+	}
+
+	.work__name {
+		margin: 0;
+		font-family: var(--display);
+		font-weight: 600;
+		font-size: clamp(1.6rem, 2.6vw, 2.05rem);
+		line-height: 1;
+		letter-spacing: -0.004em;
+		color: var(--ink);
+	}
+
+	.work__desc {
+		margin: 0;
+		font-size: 15.5px;
+		line-height: 1.5;
+		color: var(--muted);
+	}
+
+	.work__links {
+		margin: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 16px;
+		font-size: 14px;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+
+	.work__links a {
+		color: var(--brand-text);
+	}
+
+	.work__links a:hover {
+		color: var(--ink);
+	}
+
+	/* ── Notes rows ───────────────────────────────────────── */
+	.rows {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		border-top: 1px solid var(--line);
+	}
+
+	.rows li {
+		border-bottom: 1px solid var(--line);
+	}
+
+	.row {
+		display: grid;
+		grid-template-columns: 210px minmax(0, 1fr) 60px;
+		gap: 16px;
+		align-items: baseline;
+		padding: 16px 4px;
+		transition: background-color var(--dur-fast) ease;
+	}
+
+	.row:hover {
+		background: var(--surface);
+	}
+
+	.row__meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 10px;
+		font-size: 12px;
+		color: var(--subtle);
+	}
+
+	.row__num {
+		color: var(--brand-text);
+		font-weight: 500;
+	}
+
+	.row__body {
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+		min-width: 0;
+	}
+
+	.row__title {
+		font-family: var(--display);
+		font-weight: 600;
+		font-size: clamp(1.35rem, 2.1vw, 1.65rem);
+		line-height: 1.05;
+		color: var(--ink);
+		transition: color var(--dur-fast) ease;
+	}
+
+	.row:hover .row__title {
+		color: var(--brand-text);
+	}
+
+	.row__excerpt {
+		font-size: 14.5px;
+		line-height: 1.45;
+		color: var(--muted);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.row__side {
+		font-size: 12px;
+		color: var(--subtle);
+		text-align: right;
+	}
+
+
+
+	.empty {
+		font-size: 15px;
+		color: var(--muted);
+	}
+
+	/* ── Glossary ─────────────────────────────────────────── */
+	.terms {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 12px;
+	}
+
+	.term {
+		display: flex;
+		flex-direction: column;
+		gap: 5px;
+		height: 100%;
+		padding: 16px 18px;
+		border: 1px solid var(--line);
+		border-radius: var(--r-md);
+		background: var(--surface);
+		transition:
+			border-color var(--dur) ease,
+			transform var(--dur) var(--ease-out);
+	}
+
+	.term:hover {
+		border-color: var(--brand-text);
+		transform: translateY(-2px);
+	}
+
+	.term__head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 10px;
+	}
+
+	.term__name {
+		font-family: var(--display);
+		font-weight: 600;
+		font-size: 1.55rem;
+		line-height: 1;
+		color: var(--ink);
+		transition: color var(--dur-fast) ease;
+	}
+
+	.term:hover .term__name {
+		color: var(--brand-text);
+	}
+
+	.term__cat {
+		font-size: 12.5px;
+		font-weight: 500;
+		color: var(--subtle);
+	}
+
+	.term__def {
+		font-size: 14.5px;
+		line-height: 1.45;
+		color: var(--muted);
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+
+	/* ── Responsive ───────────────────────────────────────── */
+	@media (max-width: 960px) {
+		.hero__in {
 			grid-template-columns: 1fr;
+			gap: 2.2rem;
 		}
-		.ledger__link {
+		.latest {
+			min-height: 0;
+		}
+		.row {
 			grid-template-columns: minmax(0, 1fr) auto;
+			gap: 6px 12px;
 		}
-		.ledger__date {
+		.row__meta {
 			grid-column: 1 / -1;
+		}
+		.row__side {
+			display: none;
+		}
+		.work__item {
+			grid-template-columns: 1fr;
+			gap: 6px;
+		}
+	}
+
+	@media (max-width: 680px) {
+		.terms {
+			grid-template-columns: 1fr;
 		}
 	}
 </style>

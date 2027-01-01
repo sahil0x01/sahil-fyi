@@ -14,14 +14,14 @@ export const GET: APIRoute = async ({ site, url }) => {
 	]);
 
 	const sections: string[] = [
-		"# Sahil — sahil.fyi (Full Corpus)",
+		"# Sahil · sahil.fyi (Full Corpus)",
 		`Source: ${origin}`,
 		"",
 		"## Glossary",
 	];
 
 	for (const g of glossaryRes.entries) {
-		const data = g.data as Record<string, unknown>;
+		const data = g.data as unknown as Record<string, unknown>;
 		const term = String(data.term || g.id);
 		const def = String(data.definition || "");
 		const aliases = typeof data.aliases === "string" && data.aliases ? ` (also: ${data.aliases})` : "";

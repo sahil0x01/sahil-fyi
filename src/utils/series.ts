@@ -1,3 +1,5 @@
+import type { PortableTextBlock } from "emdash";
+
 export interface SeriesPostLike {
 	id: string;
 	data: {
@@ -6,8 +8,8 @@ export interface SeriesPostLike {
 		excerpt?: string | null;
 		publishedAt?: Date | null;
 		createdAt?: Date;
-		content?: unknown[];
-		[key: string]: unknown;
+		content?: PortableTextBlock[];
+		series_order?: number;
 	};
 }
 

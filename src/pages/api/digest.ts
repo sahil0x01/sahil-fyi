@@ -23,7 +23,7 @@ export const GET: APIRoute = async ({ site, url }) => {
 	);
 
 	const lines: string[] = [
-		`# sahil.fyi — Weekly Notes (${recent.length})`,
+		`# sahil.fyi: Weekly Notes (${recent.length})`,
 		"",
 		...(recent.length === 0
 			? [`No notes published in the last ${days} days.`]

@@ -40,48 +40,47 @@ const definition = markDef?.definition || "";
 		text-decoration: underline;
 		text-decoration-style: dotted;
 		text-decoration-thickness: 1.5px;
-		text-decoration-color: var(--signal);
+		text-decoration-color: var(--brand-text);
 		text-underline-offset: 3px;
-		transition: color var(--dur-fast) var(--ease-out);
+		transition: color var(--dur-fast) ease;
 	}
 
 	.gref-link:hover {
-		color: var(--signal);
+		color: var(--brand-text);
 	}
 
 	.gref-tip {
 		position: absolute;
 		left: 0;
-		bottom: calc(100% + 8px);
+		bottom: calc(100% + 10px);
 		z-index: 40;
-		width: min(290px, 80vw);
-		padding: 9px 11px;
+		width: min(300px, 82vw);
+		padding: 11px 13px;
 		border-radius: var(--r-md);
-		border: 1px solid var(--hair-strong);
-		background: color-mix(in srgb, var(--paper) 94%, transparent);
-		backdrop-filter: blur(8px);
-		color: var(--ink);
-		box-shadow: 0 10px 28px var(--shadow);
+		background: var(--ink);
+		color: var(--paper);
+		box-shadow: var(--shadow-lg);
 		display: none;
 		flex-direction: column;
-		gap: 3px;
+		gap: 4px;
 		pointer-events: none;
 		text-align: left;
 		line-height: 1.45;
+		white-space: normal;
 	}
 
 	.gref-tip__term {
-		font-family: var(--mono);
-		font-size: 11.5px;
-		font-weight: 600;
-		color: var(--ink);
+		font-family: var(--sans);
+		font-size: 12.5px;
+		font-weight: 700;
+		color: color-mix(in srgb, var(--paper) 72%, transparent);
 	}
 
 	.gref-tip__def {
 		font-family: var(--sans);
-		font-size: 12.5px;
-		font-weight: 400;
-		color: var(--muted);
+		font-size: 14px;
+		font-weight: 500;
+		color: var(--paper);
 	}
 
 	.gref-wrap:hover .gref-tip,

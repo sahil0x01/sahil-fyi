@@ -1,9 +1,5 @@
 ---
-import {
-	decodeSlug,
-	getEmDashCollection,
-	getEmDashEntry,
-} from "emdash";
+import { decodeSlug, getEmDashCollection, getEmDashEntry } from "emdash";
 import { PortableText } from "emdash/ui";
 import Base from "../../layouts/Base.astro";
 import CodeBlock from "../../components/CodeBlock.astro";
@@ -32,10 +28,7 @@ if (!slug) {
 const [entryRes, allGlossaryRes, postsRes] = await Promise.all([
 	getEmDashEntry("glossary", slug),
 	getEmDashCollection("glossary", { limit: 200 }),
-	getEmDashCollection("posts", {
-		orderBy: { published_at: "desc" },
-		limit: 500,
-	}),
+	getEmDashCollection("posts", { orderBy: { published_at: "desc" }, limit: 500 }),
 ]);
 
 if (entryRes.error) throw entryRes.error;
@@ -50,7 +43,7 @@ if (!entry) {
 	return Astro.rewrite("/404");
 }
 
-const rawData = entry.data as Record<string, unknown>;
+const rawData = entry.data as unknown as Record<string, unknown>;
 const term = String(rawData.term || entry.id);
 const aliases = (rawData.aliases as string | undefined) || null;
 const definition = String(rawData.definition || "");
@@ -59,7 +52,7 @@ const rawContent = Array.isArray(rawData.content) ? (rawData.content as unknown[
 
 const allTerms: GlossaryEntry[] = allGlossaryRes.entries
 	.map((g) => {
-		const d = g.data as Record<string, unknown>;
+		const d = g.data as unknown as Record<string, unknown>;
 		return {
 			slug: g.id,
 			term: String(d.term || g.id),
@@ -87,13 +80,7 @@ const noteIndex = buildNoteIndex(allNotes);
 const glossaryIndex = buildGlossaryIndex(allTerms);
 const renderedContent = transformWikiLinks(rawContent, noteIndex, glossaryIndex);
 
-const currentEntryObj: GlossaryEntry = {
-	slug: entry.id,
-	term,
-	aliases,
-	definition,
-	category,
-};
+const currentEntryObj: GlossaryEntry = { slug: entry.id, term, aliases, definition, category };
 const mentions = computeGlossaryMentions([currentEntryObj], allNotes).get(entry.id) ?? [];
 
 const origin = Astro.url.origin;
@@ -126,7 +113,7 @@ const jsonLd = [
 ---
 
 <Base
-	title={`${term} — Glossary`}
+	title={`${term} · Glossary`}
 	description={definition}
 	canonical={termUrl}
 	type="article"
@@ -134,304 +121,281 @@ const jsonLd = [
 	jsonLd={jsonLd}
 	enableMath
 >
-	<article class="spec-ws">
-		<div class="spec-topbar reveal" style="--stagger: 0">
-			<a href="/glossary" class="crumb">glossary /</a>
-			<div class="spec-topbar__actions">
-				<button type="button" class="action-link" data-shot-toggle>shot</button>
-				<button type="button" class="action-link" data-copy-term>copy</button>
-			</div>
+	<article class="wrap page">
+		<div class="page__top">
+			<a href="/glossary" class="back">Glossary</a>
+			<span class="mono page__pos">
+				{String(termIndex + 1).padStart(2, "0")} / {String(allTerms.length).padStart(2, "0")}
+			</span>
 		</div>
 
-		<section class="spec-sheet reveal" style="--stagger: 1">
-			<header class="spec-head">
-				<div class="spec-head__row">
-					<h1 class="spec-title">{term}</h1>
-					{category && <span class="spec-cat">{category.toLowerCase()}</span>}
-				</div>
-				{aliases && <p class="spec-aka">aka {aliases}</p>}
-			</header>
-
-			<div class="spec-def">
-				<p>{definition}</p>
+		<header class="head">
+			<div class="head__row">
+				<h1 class="head__title">{term}</h1>
+				{category && <span class="head__cat">{category.toLowerCase()}</span>}
 			</div>
+			{aliases && <p class="head__aka">aka {aliases}</p>}
+		</header>
 
-			{
-				renderedContent.length > 0 && (
-					<div class="spec-body">
-						<div class="prose">
-							<PortableText
-								value={renderedContent as any}
-								components={ptComponents}
-							/>
-						</div>
-					</div>
-				)
-			}
-
-			{
-				mentions.length > 0 && (
-					<footer class="spec-refs">
-						<span class="spec-refs__label">mentioned in</span>
-						<ul class="spec-refs__list">
-							{mentions.map((r) => (
-								<li>
-									<a href={`/notes/${r.slug}`}>{r.title}</a>
-								</li>
-							))}
-						</ul>
-					</footer>
-				)
-			}
-
-			<div class="spec-folio">
-				<span>sahil.fyi/glossary/{entry.id}</span>
-				<span>#{String(termIndex + 1).padStart(2, "0")} / {String(allTerms.length).padStart(2, "0")}</span>
-			</div>
-		</section>
+		<p class="lead">{definition}</p>
 
 		{
-			(prevTerm || nextTerm) && (
-				<nav class="spec-nav shot-hide reveal" style="--stagger: 2" aria-label="Glossary navigation">
-					{prevTerm ? (
-						<a href={`/glossary/${prevTerm.slug}`} class="spec-nav__link">
-							<span class="spec-nav__dir">previous</span>
-							<span class="spec-nav__name">{prevTerm.term}</span>
-						</a>
-					) : (
-						<span />
-					)}
-					{nextTerm && (
-						<a
-							href={`/glossary/${nextTerm.slug}`}
-							class="spec-nav__link spec-nav__link--next"
-						>
-							<span class="spec-nav__dir">next</span>
-							<span class="spec-nav__name">{nextTerm.term}</span>
-						</a>
-					)}
-				</nav>
+			renderedContent.length > 0 && (
+				<div class="body prose">
+					<PortableText value={renderedContent as any} components={ptComponents} />
+				</div>
 			)
 		}
+
+		{
+			mentions.length > 0 && (
+				<section class="mentions" aria-label="Notes that mention this term">
+					<h2 class="mentions__title">Mentioned in</h2>
+					<ul class="mentions__list">
+						{mentions.map((r) => (
+							<li>
+								<a href={`/notes/${r.slug}`}>
+									
+									{r.title}
+								</a>
+							</li>
+						))}
+					</ul>
+				</section>
+			)
+		}
+
+		<footer class="page__foot">
+			<a href="/glossary" class="page__all">All terms</a>
+			<span class="mono page__slug">sahil.fyi/glossary/{entry.id}</span>
+		</footer>
 	</article>
 
-	<script>
-		const copyTermBtn = document.querySelector<HTMLButtonElement>("[data-copy-term]");
-		copyTermBtn?.addEventListener("click", async () => {
-			try {
-				await navigator.clipboard.writeText(window.location.href);
-				copyTermBtn.textContent = "copied";
-				const showToast = (window as unknown as { showToast?: (m: string) => void }).showToast;
-				showToast?.("link copied");
-				setTimeout(() => (copyTermBtn.textContent = "copy"), 1500);
-			} catch {
-				copyTermBtn.textContent = "failed";
-			}
-		});
-	</script>
+	{
+		(prevTerm || nextTerm) && (
+			<nav class="wrap pager" aria-label="Glossary navigation">
+				{prevTerm ? (
+					<a href={`/glossary/${prevTerm.slug}`} class="pager__item">
+						<span class="pager__dir">Previous</span>
+						<span class="pager__name">{prevTerm.term}</span>
+					</a>
+				) : (
+					<span />
+				)}
+				{nextTerm && (
+					<a href={`/glossary/${nextTerm.slug}`} class="pager__item pager__item--next">
+						<span class="pager__dir">Next</span>
+						<span class="pager__name">{nextTerm.term}</span>
+					</a>
+				)}
+			</nav>
+		)
+	}
 </Base>
 
 <style>
-	.spec-ws {
-		max-width: 760px;
-		margin: 0 auto;
-		padding: 28px clamp(18px, 3.5vw, 40px) 64px;
+	.page {
+		max-width: 860px;
+		padding-top: clamp(1.6rem, 3.4vw, 2.6rem);
 	}
 
-	.spec-topbar {
+	.page__top {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
-		margin-bottom: 16px;
-		font-family: var(--mono);
-		font-size: 12px;
+		padding-bottom: 14px;
+		margin-bottom: clamp(1.6rem, 3.4vw, 2.6rem);
+		border-bottom: 1px solid var(--line);
+		font-size: 14px;
+	}
+
+	.back {
 		color: var(--muted);
+		font-weight: 500;
 	}
 
-	.crumb:hover {
-		color: var(--accent);
+	.back:hover {
+		color: var(--ink);
 	}
 
-	.spec-topbar__actions {
+	.page__pos {
+		font-size: 12.5px;
+		color: var(--subtle);
+	}
+
+	.head {
+		padding-bottom: clamp(1.2rem, 2.6vw, 1.8rem);
+		border-bottom: 1px solid var(--line);
+	}
+
+	.head__row {
 		display: flex;
-		gap: 12px;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 16px;
 	}
 
-	.action-link {
-		background: transparent;
-		border: 0;
-		padding: 3px 7px;
-		margin: -3px -7px;
-		border-radius: var(--r-sm);
-		font: inherit;
-		color: var(--muted);
-		cursor: pointer;
-	}
-
-	.action-link:hover {
-		color: var(--accent);
-		background: var(--accent-soft);
-	}
-
-	.spec-sheet {
-		border: 1px solid var(--hair);
-		border-radius: var(--r-lg);
-		background: var(--surface);
-		overflow: hidden;
-	}
-
-	.spec-head {
-		padding: 20px 24px 16px;
-		border-bottom: 1px solid var(--hair);
-	}
-
-	.spec-head__row {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 12px;
-	}
-
-	.spec-title {
+	.head__title {
 		margin: 0;
 		font-family: var(--display);
-		font-size: clamp(1.75rem, 3.2vw, 2.35rem);
 		font-weight: 600;
-		line-height: 1.1;
-		letter-spacing: -0.025em;
+		font-size: clamp(2.8rem, 6.4vw, 5rem);
+		line-height: 0.92;
+		letter-spacing: -0.008em;
+		color: var(--ink);
 	}
 
-	.spec-cat {
-		font-family: var(--mono);
-		font-size: 11px;
-		padding: 2px 8px;
-		border-radius: 4px;
-		background: var(--signal-soft);
-		color: var(--signal);
+	.head__cat {
+		padding: 4px 10px;
+		border-radius: var(--r-xs);
+		background: var(--surface-2);
+		font-size: 13px;
+		font-weight: 500;
+		color: var(--muted);
 	}
 
-	.spec-aka {
-		margin: 6px 0 0;
-		font-family: var(--mono);
+	.head__aka {
+		margin: 10px 0 0;
+		font-size: 14.5px;
+		color: var(--subtle);
+	}
+
+	.lead {
+		margin: 0;
+		padding: clamp(1.3rem, 2.8vw, 2rem) 0;
+		max-width: 60ch;
+		font-size: clamp(1.2rem, 2.1vw, 1.45rem);
+		font-weight: 500;
+		line-height: 1.45;
+		color: var(--ink);
+		border-bottom: 1px solid var(--line);
+	}
+
+	.body {
+		padding: clamp(1.4rem, 2.8vw, 2rem) 0;
+		border-bottom: 1px solid var(--line);
+	}
+
+	.mentions {
+		padding: clamp(1.2rem, 2.6vw, 1.8rem) 0;
+		border-bottom: 1px solid var(--line);
+	}
+
+	.mentions__title {
+		margin: 0 0 12px;
+		font-size: 15px;
+		font-weight: 700;
+		color: var(--muted);
+	}
+
+	.mentions__list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: 7px;
+	}
+
+	.mentions__list a {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 8px;
+		font-size: 16px;
+		font-weight: 500;
+		color: var(--ink);
+		transition: color var(--dur-fast) ease;
+	}
+
+	.mentions__arrow {
+		font-size: 13px;
+		color: var(--brand-text);
+	}
+
+	.mentions__list a:hover {
+		color: var(--brand-text);
+	}
+
+	.page__foot {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		padding-top: 16px;
+		font-size: 14px;
+	}
+
+	.page__all {
+		color: var(--brand-text);
+		font-weight: 600;
+	}
+
+	.page__all:hover {
+		color: var(--ink);
+	}
+
+	.page__slug {
 		font-size: 12px;
 		color: var(--subtle);
 	}
 
-	.spec-def {
-		padding: 18px 24px;
-		font-size: 16px;
-		line-height: 1.66;
-		color: var(--ink);
-	}
-
-	.spec-def p {
-		margin: 0;
-	}
-
-	.spec-body {
-		padding: 20px 24px;
-		border-top: 1px solid var(--hair);
-	}
-
-	.spec-refs {
-		padding: 14px 24px;
-		border-top: 1px solid var(--hair);
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 6px 14px;
-	}
-
-	.spec-refs__label {
-		font-family: var(--mono);
-		font-size: 11px;
-		color: var(--subtle);
-	}
-
-	.spec-refs__list {
-		margin: 0;
-		padding: 0;
-		list-style: none;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px 16px;
-		font-size: 13.5px;
-	}
-
-	.spec-refs__list a {
-		color: var(--ink);
-		text-decoration: underline;
-		text-underline-offset: 3px;
-		text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent);
-	}
-
-	.spec-refs__list a:hover {
-		color: var(--accent);
-		text-decoration-color: var(--accent);
-	}
-
-	.spec-folio {
-		padding: 10px 24px;
-		border-top: 1px solid var(--hair);
-		background: var(--side);
-		display: flex;
-		justify-content: space-between;
-		font-family: var(--mono);
-		font-size: 11px;
-		color: var(--subtle);
-		font-variant-numeric: tabular-nums;
-	}
-
-	.spec-nav {
+	.pager {
+		max-width: 860px;
 		margin-top: 16px;
 		display: flex;
 		justify-content: space-between;
-		gap: 16px;
+		gap: 12px;
 	}
 
-	.spec-nav__link {
+	.pager__item {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-		padding: 8px 10px;
-		margin: -8px -10px;
+		gap: 4px;
+		padding: 14px 16px;
+		border: 1px solid var(--line);
 		border-radius: var(--r-md);
-		transition: background-color var(--dur-fast) var(--ease-out);
+		background: var(--surface);
+		min-width: 0;
+		flex: 0 1 46%;
+		transition:
+			border-color var(--dur-fast) ease,
+			transform var(--dur) var(--ease-out);
 	}
 
-	.spec-nav__link:hover {
-		background: var(--hover-bg);
+	.pager__item:hover {
+		border-color: var(--brand-text);
+		transform: translateY(-2px);
 	}
 
-	.spec-nav__link--next {
+	.pager__item--next {
 		text-align: right;
+		margin-left: auto;
 	}
 
-	.spec-nav__dir {
-		font-family: var(--mono);
-		font-size: 11px;
-		color: var(--subtle);
+	.pager__dir {
+		font-size: 12.5px;
+		font-weight: 600;
+		color: var(--muted);
 	}
 
-	.spec-nav__name {
-		font-size: 14px;
-		font-weight: 550;
+	.pager__name {
+		font-family: var(--display);
+		font-weight: 600;
+		font-size: 1.4rem;
+		line-height: 1.05;
 		color: var(--ink);
 	}
 
-	:global(:root[data-shot="true"]) .shot-hide,
-	:global(:root[data-shot="true"]) .spec-topbar {
-		display: none !important;
-	}
-
-	@media (max-width: 600px) {
-		.spec-head,
-		.spec-def,
-		.spec-body,
-		.spec-refs,
-		.spec-folio {
-			padding-inline: 16px;
+	@media (max-width: 620px) {
+		.pager {
+			flex-direction: column;
+		}
+		.pager__item {
+			flex: 1 1 100%;
+		}
+		.pager__item--next {
+			text-align: left;
 		}
 	}
 </style>

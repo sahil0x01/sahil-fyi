@@ -1,14 +1,8 @@
 ---
-import {
-	getEmDashEntry,
-	getSeoMeta,
-	decodeSlug,
-	getSiteSettings,
-} from "emdash";
+import { getEmDashEntry, getSeoMeta, decodeSlug, getSiteSettings } from "emdash";
 import { PortableText } from "emdash/ui";
 import Base from "../../layouts/Base.astro";
 import CodeBlock from "../../components/CodeBlock.astro";
-import BackLink from "../../components/BackLink.astro";
 import { resolveBlogSiteIdentity } from "../../utils/site-identity";
 import "../../styles/prose.css";
 
@@ -44,36 +38,35 @@ const seo = getSeoMeta(page, {
 	content={{ collection: "pages", id: page.data.id, slug }}
 	enableMath
 >
-	<article class="band page-band">
-		<div class="wrap page-wrap">
-			<header class="page-head">
-				<BackLink href="/" label="Home" />
-				<h1 class="page-title" {...page.edit.title}>{page.data.title}</h1>
-			</header>
-			<div class="prose" {...page.edit.content}>
-				<PortableText value={page.data.content} components={ptComponents} />
-			</div>
+	<article class="wrap page">
+		<header class="head">
+			<h1 class="head__title" {...page.edit.title}>{page.data.title}</h1>
+		</header>
+		<div class="prose" {...page.edit.content}>
+			<PortableText value={page.data.content} components={ptComponents} />
 		</div>
 	</article>
 </Base>
 
 <style>
-	.page-band {
-		padding: clamp(2.8rem, 6vw, 4.5rem) 0;
+	.page {
+		max-width: 800px;
+		padding-top: clamp(2rem, 4.5vw, 3.4rem);
 	}
-	.page-wrap {
-		max-width: 740px;
+
+	.head {
+		padding-bottom: clamp(1.2rem, 2.6vw, 1.8rem);
+		margin-bottom: clamp(1.4rem, 3vw, 2rem);
+		border-bottom: 1px solid var(--line);
 	}
-	.page-head {
-		margin-bottom: 28px;
-		padding-bottom: 20px;
-		border-bottom: 1px solid var(--hair);
-	}
-	.page-title {
-		margin: 12px 0 0;
-		font-size: clamp(2.2rem, 5vw, 3.2rem);
-		font-weight: 650;
-		letter-spacing: -0.045em;
-		line-height: 1.05;
+
+	.head__title {
+		margin: 0;
+		font-family: var(--display);
+		font-weight: 600;
+		font-size: clamp(2.4rem, 5.4vw, 4.2rem);
+		line-height: 0.95;
+		letter-spacing: -0.008em;
+		color: var(--ink);
 	}
 </style>

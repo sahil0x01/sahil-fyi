@@ -8,23 +8,24 @@ interface Props {
 const { graph } = Astro.props;
 const hasConnections = graph.edges.length > 0;
 const serialized = JSON.stringify(graph);
+const linkedCount = graph.nodes.length - 1;
 ---
 
 {
 	hasConnections && (
-		<section class="lgraph" aria-label="Local note graph">
+		<section class="lgraph" aria-label="Linked notes and terms">
 			<div class="lgraph__head">
-				<span class="lgraph__title">graph</span>
-				<span class="lgraph__count">{graph.nodes.length - 1} linked</span>
+				<span class="lgraph__title">Linked here</span>
+				<span class="lgraph__count mono">{linkedCount}</span>
 			</div>
 			<div class="lgraph__box" data-local-graph={serialized}>
-				<canvas class="lgraph__canvas" width="240" height="210"></canvas>
+				<canvas class="lgraph__canvas" aria-label="Map of notes and glossary terms linked to this note"></canvas>
 				<div class="lgraph__tip" data-graph-tip hidden></div>
 			</div>
 			<div class="lgraph__legend">
-				<span><i class="lg-dot lg-dot--curr" />current</span>
-				<span><i class="lg-dot lg-dot--note" />note</span>
-				<span><i class="lg-dot lg-dot--gloss" />term</span>
+				<span><i class="lg lg--curr"></i>This note</span>
+				<span><i class="lg lg--note"></i>Note</span>
+				<span><i class="lg lg--term"></i>Term</span>
 			</div>
 		</section>
 	)
@@ -61,30 +62,35 @@ const serialized = JSON.stringify(graph);
 		const ctx = canvas.getContext("2d");
 		if (!ctx) return;
 
-		const dpr = Math.min(window.devicePixelRatio || 1, 2);
-		const W = container.clientWidth || 240;
-		const H = 210;
-		canvas.width = W * dpr;
-		canvas.height = H * dpr;
-		canvas.style.width = `${W}px`;
-		canvas.style.height = `${H}px`;
-		ctx.scale(dpr, dpr);
+		let W = container.clientWidth || 280;
+		const H = 232;
 
-		const cx = W / 2;
-		const cy = H / 2 - 4;
-		const radius = Math.min(W, H) * 0.34;
+		function sizeCanvas() {
+			W = container.clientWidth || 280;
+			const dpr = Math.min(window.devicePixelRatio || 1, 2);
+			canvas!.width = Math.round(W * dpr);
+			canvas!.height = Math.round(H * dpr);
+			canvas!.style.width = `${W}px`;
+			canvas!.style.height = `${H}px`;
+			ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+		}
+		sizeCanvas();
+
+		const cx = () => W / 2;
+		const cy = () => H / 2 - 6;
+		const radius = () => Math.min(W, H) * 0.34;
 		const others = data.nodes.filter((n) => n.kind !== "current");
 
 		const nodes: GNode[] = data.nodes.map((n) => {
 			if (n.kind === "current") {
-				return { ...n, x: cx, y: cy, vx: 0, vy: 0 };
+				return { ...n, x: cx(), y: cy(), vx: 0, vy: 0 };
 			}
 			const idx = others.indexOf(n);
 			const angle = (idx / Math.max(others.length, 1)) * Math.PI * 2 - Math.PI / 4;
 			return {
 				...n,
-				x: cx + Math.cos(angle) * radius,
-				y: cy + Math.sin(angle) * radius,
+				x: cx() + Math.cos(angle) * radius(),
+				y: cy() + Math.sin(angle) * radius(),
 				vx: 0,
 				vy: 0,
 			};
@@ -102,28 +108,32 @@ const serialized = JSON.stringify(graph);
 		let hovered: GNode | null = null;
 		let dragging: GNode | null = null;
 		let moved = false;
+		let raf = 0;
 
-		function getColors() {
-			const cs = getComputedStyle(document.documentElement);
+		const probe = document.createElement("span");
+		probe.setAttribute("aria-hidden", "true");
+		probe.style.cssText = "position:absolute;visibility:hidden;pointer-events:none;";
+		document.body.appendChild(probe);
+		function cssVar(name: string, fallback: string) {
+			probe.style.color = "var(" + name + ")";
+			return getComputedStyle(probe).color || fallback;
+		}
+		function colors() {
 			return {
-				ink: cs.getPropertyValue("--ink").trim() || "#111318",
-				paper: cs.getPropertyValue("--surface").trim() || "#ffffff",
-				muted: cs.getPropertyValue("--muted").trim() || "#505666",
-				subtle: cs.getPropertyValue("--subtle").trim() || "#7c8396",
-				hair: cs.getPropertyValue("--hair-strong").trim() || "#c6cddb",
-				accent: cs.getPropertyValue("--accent").trim() || "#2563eb",
-				signal: cs.getPropertyValue("--signal").trim() || "#d97706",
+				ink: cssVar("--ink", "#0b0d11"),
+				muted: cssVar("--muted", "#59616e"),
+				line: cssVar("--line", "#dde1e8"),
+				lineStrong: cssVar("--line-strong", "#c2c8d2"),
+				surface: cssVar("--surface", "#ffffff"),
+				brand: cssVar("--brand", "#2433f0"),
+				paper: cssVar("--paper", "#f3f4f6"),
 			};
 		}
 
-		function shortLabel(text: string): string {
-			return text.length > 13 ? `${text.slice(0, 12).trimEnd()}…` : text;
-		}
-
-		function stepPhysics() {
-			const repulsion = 900;
-			const springLen = Math.min(W, H) * 0.34;
-			const k = 0.04;
+		function step() {
+			const repulsion = 1000;
+			const springLen = Math.min(W, H) * 0.36;
+			const k = 0.045;
 
 			for (let i = 0; i < nodes.length; i++) {
 				const a = nodes[i];
@@ -132,7 +142,7 @@ const serialized = JSON.stringify(graph);
 					const b = nodes[j];
 					const dx = b.x - a.x || 0.1;
 					const dy = b.y - a.y || 0.1;
-					const distSq = dx * dx + dy * dy + 24;
+					const distSq = dx * dx + dy * dy + 30;
 					const force = repulsion / distSq;
 					const dist = Math.sqrt(distSq);
 					const fx = (dx / dist) * force;
@@ -170,110 +180,100 @@ const serialized = JSON.stringify(graph);
 
 			for (const n of nodes) {
 				if (n.kind === "current" && n !== dragging) {
-					n.vx += (cx - n.x) * 0.09;
-					n.vy += (cy - n.y) * 0.09;
+					n.vx += (cx() - n.x) * 0.1;
+					n.vy += (cy() - n.y) * 0.1;
 				}
 				if (n !== dragging) {
 					n.vx *= 0.8;
 					n.vy *= 0.8;
-					n.x = Math.max(26, Math.min(W - 26, n.x + n.vx));
-					n.y = Math.max(20, Math.min(H - 26, n.y + n.vy));
+					n.x = Math.max(28, Math.min(W - 28, n.x + n.vx));
+					n.y = Math.max(22, Math.min(H - 30, n.y + n.vy));
 				}
 			}
 		}
 
 		function draw() {
 			if (!ctx) return;
-			const c = getColors();
+			const c = colors();
 			ctx.clearRect(0, 0, W, H);
 
-			// Subtle edges
 			for (const e of data.edges) {
 				const a = nodeById.get(e.source);
 				const b = nodeById.get(e.target);
 				if (!a || !b) continue;
-				const isHot = hovered && (hovered.id === a.id || hovered.id === b.id);
+				const hot = hovered && (hovered.id === a.id || hovered.id === b.id);
+				const termEdge = a.kind === "glossary" || b.kind === "glossary";
 				ctx.save();
-				ctx.globalAlpha = hovered ? (isHot ? 0.9 : 0.16) : 0.65;
 				ctx.beginPath();
 				ctx.moveTo(a.x, a.y);
 				ctx.lineTo(b.x, b.y);
-				ctx.strokeStyle = isHot ? c.ink : c.hair;
-				ctx.lineWidth = isHot ? 1.4 : 1;
+				ctx.strokeStyle = hot ? c.brand : termEdge ? c.brand : c.lineStrong;
+				ctx.globalAlpha = hot ? 0.9 : hovered ? 0.25 : termEdge ? 0.45 : 0.9;
+				ctx.lineWidth = hot ? 1.3 : 1;
+				if (e.direction === "in") ctx.setLineDash([3, 3]);
 				ctx.stroke();
+				ctx.setLineDash([]);
 				ctx.restore();
 			}
-
-			ctx.font = '10px "JetBrains Mono", ui-monospace, monospace';
-			ctx.textAlign = "center";
 
 			for (const n of nodes) {
-				const isHot = hovered?.id === n.id;
-				const isNeighbor = hovered ? adj.get(hovered.id)?.has(n.id) : false;
-				const dimmed = hovered && !isHot && !isNeighbor;
-				const r = n.kind === "current" ? 5 : isHot ? 5 : 3.8;
-
+				const hot = hovered?.id === n.id;
+				const near = hovered ? adj.get(hovered.id)?.has(n.id) : false;
+				const dim = hovered && !hot && !near;
 				ctx.save();
-				ctx.globalAlpha = dimmed ? 0.2 : 1;
+				ctx.globalAlpha = dim ? 0.25 : 1;
 
-				if (n.kind === "current" || isHot) {
-					ctx.beginPath();
-					ctx.arc(n.x, n.y, r + 4.5, 0, Math.PI * 2);
-					ctx.fillStyle = n.kind === "glossary" ? c.signal : c.accent;
-					ctx.globalAlpha = dimmed ? 0.05 : 0.16;
-					ctx.fill();
-					ctx.globalAlpha = dimmed ? 0.2 : 1;
-				}
-
-				ctx.beginPath();
-				ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
 				if (n.kind === "current") {
-					ctx.fillStyle = c.accent;
+					ctx.beginPath();
+					ctx.arc(n.x, n.y, 5.4, 0, Math.PI * 2);
+					ctx.fillStyle = c.brand;
 					ctx.fill();
+					ctx.beginPath();
+					ctx.arc(n.x, n.y, 10, 0, Math.PI * 2);
+					ctx.strokeStyle = c.brand;
+					ctx.globalAlpha = dim ? 0.1 : 0.28;
+					ctx.lineWidth = 1.2;
+					ctx.stroke();
 				} else if (n.kind === "glossary") {
-					ctx.fillStyle = c.signal;
+					const s = 6 + (hot ? 2 : 0);
+					ctx.beginPath();
+					ctx.roundRect(n.x - s / 2, n.y - s / 2, s, s, 2);
+					ctx.fillStyle = c.brand;
 					ctx.fill();
 				} else {
-					ctx.fillStyle = isHot ? c.accent : c.paper;
+					ctx.beginPath();
+					ctx.arc(n.x, n.y, 3.7 + (hot ? 1.6 : 0), 0, Math.PI * 2);
+					ctx.fillStyle = hot ? c.brand : c.ink;
 					ctx.fill();
-					ctx.strokeStyle = isHot ? c.accent : c.ink;
-					ctx.lineWidth = 1.4;
-					ctx.stroke();
 				}
-
-				ctx.fillStyle = isHot || n.kind === "current" ? c.ink : c.muted;
-				ctx.fillText(shortLabel(n.label), n.x, n.y + r + 12);
 				ctx.restore();
+
+
 			}
 		}
 
-		let frames = 0;
-		let raf = 0;
-		function tick() {
-			stepPhysics();
+		function settle(frames: number) {
+			for (let i = 0; i < Math.min(frames, 150); i++) step();
 			draw();
-			frames++;
-			if (frames < 110 || dragging) {
-				raf = requestAnimationFrame(tick);
-			}
 		}
-		tick();
+
+		settle(130);
 
 		function hitTest(x: number, y: number): GNode | null {
 			for (let i = nodes.length - 1; i >= 0; i--) {
 				const n = nodes[i];
-				if (Math.hypot(n.x - x, n.y - y) <= 13) return n;
+				if (Math.hypot(n.x - x, n.y - y) <= 15) return n;
 			}
 			return null;
 		}
 
-		function getPos(e: MouseEvent) {
-			const rect = canvas!.getBoundingClientRect();
-			return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+		function pos(e: PointerEvent) {
+			const r = canvas!.getBoundingClientRect();
+			return { x: e.clientX - r.left, y: e.clientY - r.top };
 		}
 
-		canvas.addEventListener("mousemove", (e) => {
-			const { x, y } = getPos(e);
+		canvas.addEventListener("pointermove", (e) => {
+			const { x, y } = pos(e);
 			if (dragging) {
 				moved = true;
 				dragging.x = Math.max(20, Math.min(W - 20, x));
@@ -282,46 +282,62 @@ const serialized = JSON.stringify(graph);
 				return;
 			}
 			const hit = hitTest(x, y);
-			hovered = hit;
-			canvas.style.cursor = hit && hit.kind !== "current" ? "pointer" : "grab";
-			if (tip) {
-				if (hit) {
-					tip.textContent = hit.label;
-					tip.hidden = false;
-				} else {
-					tip.hidden = true;
+			if (hit !== hovered) {
+				hovered = hit;
+				canvas.style.cursor = hit && hit.kind !== "current" ? "pointer" : "default";
+				if (tip) {
+					if (hit) {
+						tip.textContent = hit.label;
+						tip.hidden = false;
+					} else {
+						tip.hidden = true;
+					}
 				}
+				draw();
 			}
-			draw();
 		});
 
-		canvas.addEventListener("mousedown", (e) => {
-			const { x, y } = getPos(e);
+		canvas.addEventListener("pointerdown", (e) => {
+			const { x, y } = pos(e);
 			const hit = hitTest(x, y);
 			if (hit) {
 				dragging = hit;
 				moved = false;
-				canvas.style.cursor = "grabbing";
-				cancelAnimationFrame(raf);
-				tick();
+				canvas.setPointerCapture(e.pointerId);
 			}
 		});
 
-		window.addEventListener("mouseup", () => {
+		canvas.addEventListener("pointerup", () => {
 			if (!dragging) return;
 			const target = dragging;
 			dragging = null;
-			canvas.style.cursor = "default";
 			if (!moved && target.kind !== "current" && target.href) {
 				window.location.href = target.href;
+				return;
 			}
+			// let it settle back a little
+			let f = 0;
+			const tick = () => {
+				step();
+				draw();
+				f++;
+				if (f < 40) raf = requestAnimationFrame(tick);
+			};
+			cancelAnimationFrame(raf);
+			tick();
 		});
 
-		canvas.addEventListener("mouseleave", () => {
+		canvas.addEventListener("pointerleave", () => {
+			if (dragging) return;
 			hovered = null;
 			if (tip) tip.hidden = true;
 			draw();
 		});
+
+		new ResizeObserver(() => {
+			sizeCanvas();
+			settle(30);
+		}).observe(container);
 
 		new MutationObserver(() => draw()).observe(document.documentElement, {
 			attributes: true,
@@ -334,68 +350,58 @@ const serialized = JSON.stringify(graph);
 
 <style>
 	.lgraph {
-		margin-top: 20px;
-	}
-
-	.lgraph:first-child {
-		margin-top: 0;
+		border: 1px solid var(--line);
+		border-radius: var(--r-lg);
+		background: var(--surface);
+		overflow: hidden;
 	}
 
 	.lgraph__head {
 		display: flex;
-		align-items: baseline;
+		align-items: center;
 		justify-content: space-between;
-		margin-bottom: 8px;
-		font-family: var(--mono);
-		font-size: 11px;
+		padding: 12px 14px;
+		border-bottom: 1px solid var(--line);
 	}
 
 	.lgraph__title {
+		font-size: 13.5px;
+		font-weight: 600;
 		color: var(--muted);
 	}
 
 	.lgraph__count {
+		font-size: 12px;
 		color: var(--subtle);
-		font-variant-numeric: tabular-nums;
 	}
 
 	.lgraph__box {
 		position: relative;
-		border: 1px solid var(--hair);
-		border-radius: var(--r-lg);
-		background-color: var(--surface);
 		background-image: radial-gradient(
-			color-mix(in srgb, var(--ink) 10%, transparent) 1px,
+			color-mix(in srgb, var(--line-strong) 55%, transparent) 1px,
 			transparent 1px
 		);
 		background-size: 16px 16px;
-		overflow: hidden;
-		transition: border-color var(--dur-fast) var(--ease-out);
-	}
-
-	.lgraph__box:hover {
-		border-color: var(--accent);
 	}
 
 	.lgraph__canvas {
 		display: block;
 		width: 100%;
-		height: 210px;
+		height: 232px;
+		touch-action: none;
 	}
 
 	.lgraph__tip {
 		position: absolute;
-		left: 8px;
-		right: 8px;
-		bottom: 8px;
-		padding: 4px 8px;
-		border-radius: var(--r-sm);
-		border: 1px solid var(--hair-strong);
-		background: color-mix(in srgb, var(--paper) 92%, transparent);
-		backdrop-filter: blur(6px);
-		color: var(--ink);
-		font-family: var(--mono);
-		font-size: 10.5px;
+		left: 10px;
+		right: 10px;
+		bottom: 10px;
+		padding: 5px 9px;
+		border-radius: var(--r-xs);
+		background: var(--ink);
+		color: var(--paper);
+		font-size: 12.5px;
+		font-weight: 600;
 		line-height: 1.3;
 		pointer-events: none;
 		white-space: nowrap;
@@ -408,37 +414,60 @@ const serialized = JSON.stringify(graph);
 	}
 
 	.lgraph__legend {
-		margin-top: 8px;
 		display: flex;
-		gap: 12px;
-		font-family: var(--mono);
-		font-size: 10.5px;
-		color: var(--subtle);
+		flex-wrap: wrap;
+		gap: 6px 14px;
+		padding: 10px 14px;
+		border-top: 1px solid var(--line);
+		font-size: 12px;
+		color: var(--muted);
 	}
 
 	.lgraph__legend span {
 		display: inline-flex;
 		align-items: center;
-		gap: 5px;
+		gap: 6px;
 	}
 
-	.lg-dot {
+	.lg {
 		display: inline-block;
-		width: 6px;
-		height: 6px;
+	}
+
+	.lg--curr {
+		width: 8px;
+		height: 8px;
 		border-radius: 999px;
+		background: var(--brand);
+		box-shadow: 0 0 0 2px var(--brand-soft);
 	}
 
-	.lg-dot--curr {
-		background: var(--accent);
+	.lg--note {
+		width: 7px;
+		height: 7px;
+		border-radius: 999px;
+		background: var(--ink);
 	}
 
-	.lg-dot--note {
-		border: 1.3px solid var(--ink);
-		background: var(--surface);
+	.lg--term {
+		width: 7px;
+		height: 7px;
+		border-radius: 2px;
+		background: var(--brand);
 	}
 
-	.lg-dot--gloss {
-		background: var(--signal);
+	/* Isolated note fallback */
+	.lgraph--empty .lgraph__void {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 6px;
+		padding: 18px 16px;
+		font-size: 13.5px;
+		color: var(--muted);
+	}
+
+	.lgraph__void a {
+		color: var(--brand-text);
+		font-weight: 600;
 	}
 </style>

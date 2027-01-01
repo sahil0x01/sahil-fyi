@@ -16,7 +16,7 @@ export const GET: APIRoute = async ({ site, url }) => {
 	const lines: string[] = [
 		"# Sahil (sahil.fyi)",
 		"",
-		"> Personal portfolio, technical glossary, and daily engineering notes by Sahil — covering TypeScript, Rust, Odin, LLM inference, GPUs, math, and systems.",
+		"> Personal portfolio, technical glossary, and daily engineering notes by Sahil, covering TypeScript, Rust, Odin, LLM inference, GPUs, math, and systems.",
 		"",
 		"## Core Pages",
 		`- [Home & Projects](${origin}/): Portfolio featuring prefill.here, lofi-skylines, and Odin by Example.`,

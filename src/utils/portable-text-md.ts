@@ -9,7 +9,7 @@ export function portableTextToPlainMarkdown(blocks: unknown[] | undefined | null
 
 	for (const raw of blocks) {
 		if (!raw || typeof raw !== "object") continue;
-		const b = raw as Record<string, unknown>;
+		const b = raw as unknown as Record<string, unknown>;
 
 		if (b._type === "code" && typeof b.code === "string") {
 			const lang = typeof b.language === "string" ? b.language : "";
@@ -21,8 +21,8 @@ export function portableTextToPlainMarkdown(blocks: unknown[] | undefined | null
 			const markDefs = new Map<string, Record<string, unknown>>();
 			if (Array.isArray(b.markDefs)) {
 				for (const md of b.markDefs) {
-					if (md && typeof md === "object" && typeof (md as Record<string, unknown>)._key === "string") {
-						markDefs.set((md as Record<string, unknown>)._key as string, md as Record<string, unknown>);
+					if (md && typeof md === "object" && typeof (md as unknown as Record<string, unknown>)._key === "string") {
+						markDefs.set((md as unknown as Record<string, unknown>)._key as string, md as unknown as Record<string, unknown>);
 					}
 				}
 			}
@@ -30,7 +30,7 @@ export function portableTextToPlainMarkdown(blocks: unknown[] | undefined | null
 			const line = b.children
 				.map((c) => {
 					if (!c || typeof c !== "object") return "";
-					const child = c as Record<string, unknown>;
+					const child = c as unknown as Record<string, unknown>;
 					let text = typeof child.text === "string" ? child.text : "";
 					const marks = Array.isArray(child.marks) ? (child.marks as string[]) : [];
 					if (marks.includes("code")) text = `\`${text}\``;

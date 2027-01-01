@@ -29,25 +29,21 @@ const missing = Boolean(markDef?.missing);
 
 <style>
 	.wiki-link {
-		color: var(--ink);
+		color: var(--brand-text);
 		text-decoration: underline;
-		text-decoration-style: solid;
-		text-decoration-thickness: 1px;
-		text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent);
+		text-decoration-thickness: 1.5px;
+		text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
 		text-underline-offset: 3px;
-		transition:
-			color var(--dur-fast) var(--ease-out),
-			text-decoration-color var(--dur-fast) var(--ease-out);
+		transition: text-decoration-color var(--dur-fast) ease;
 	}
 
 	.wiki-link:hover {
-		color: var(--accent);
-		text-decoration-color: var(--accent);
+		text-decoration-color: currentColor;
 	}
 
 	.wiki-missing {
 		color: var(--muted);
-		border-bottom: 1px dashed var(--subtle);
+		border-bottom: 1px dashed var(--line-strong);
 		cursor: help;
 	}
 </style>

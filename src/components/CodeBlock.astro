@@ -1,6 +1,5 @@
 ---
 import { Code } from "astro:components";
-import type { BuiltinLanguage } from "shiki";
 
 interface Props {
 	node?: {
@@ -16,9 +15,9 @@ interface Props {
 const props = Astro.props;
 const block = props.node ?? props;
 const rawCode = typeof block.code === "string" ? block.code : "";
-const lang = (block.language || "text").toLowerCase() as BuiltinLanguage;
+const lang = (block.language || "text").toLowerCase() as Parameters<typeof Code>[0]["lang"];
 const filename = block.filename || "";
-const label = filename || (lang !== "text" ? lang : "");
+const label = filename || (lang !== "text" ? lang : "text");
 ---
 
 <div class="code-block">
@@ -30,7 +29,7 @@ const label = filename || (lang !== "text" ? lang : "");
 			data-copy-code
 			aria-label="Copy code to clipboard"
 		>
-			<span data-copy-label>copy</span>
+			<span data-copy-label>Copy</span>
 		</button>
 	</div>
 	<div class="code-block__body">
@@ -46,10 +45,10 @@ const label = filename || (lang !== "text" ? lang : "");
 <style>
 	.code-block {
 		position: relative;
-		border: 1px solid var(--hair);
+		border: 1px solid var(--line);
 		border-radius: var(--r-md);
-		background: var(--code-bg);
-		margin-block: 1.05em;
+		background: var(--surface-2);
+		margin-block: 1.2em;
 		overflow: hidden;
 	}
 
@@ -57,10 +56,10 @@ const label = filename || (lang !== "text" ? lang : "");
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding: 5px 12px;
-		border-bottom: 1px solid var(--hair);
+		padding: 6px 12px;
+		border-bottom: 1px solid var(--line);
 		background: var(--surface);
-		min-height: 28px;
+		min-height: 32px;
 	}
 
 	.code-block__lang {
@@ -72,12 +71,12 @@ const label = filename || (lang !== "text" ? lang : "");
 
 	.code-block__body :global(pre.astro-code) {
 		margin: 0;
-		padding: 13px 15px;
+		padding: 14px 16px;
 		overflow-x: auto;
 		background: transparent !important;
 		font-family: var(--mono);
-		font-size: 13px;
-		line-height: 1.58;
+		font-size: 13.5px;
+		line-height: 1.6;
 	}
 
 	.code-block__body :global(pre.astro-code code) {
@@ -88,7 +87,7 @@ const label = filename || (lang !== "text" ? lang : "");
 	}
 
 	.code-block__body :global(.astro-code span) {
-		color: var(--shiki-light);
+		color: light-dark(var(--shiki-light), var(--shiki-dark));
 	}
 
 	@media (prefers-color-scheme: dark) {
@@ -101,26 +100,31 @@ const label = filename || (lang !== "text" ? lang : "");
 		color: var(--shiki-dark);
 	}
 
+	:global(:root.light) .code-block__body :global(.astro-code span) {
+		color: var(--shiki-light);
+	}
+
 	.code-copy-btn {
-		font-family: var(--mono);
-		font-size: 11px;
-		padding: 1px 6px;
-		border-radius: 4px;
+		font-family: var(--sans);
+		font-size: 12.5px;
+		font-weight: 600;
+		padding: 2px 7px;
+		border-radius: 5px;
 		border: 1px solid transparent;
 		background: transparent;
 		color: var(--muted);
 		cursor: pointer;
 		transition:
-			color var(--dur-fast) var(--ease-out),
-			background-color var(--dur-fast) var(--ease-out);
+			color var(--dur-fast) ease,
+			background-color var(--dur-fast) ease;
 	}
 
 	.code-copy-btn:hover {
 		color: var(--ink);
-		background: var(--hover-bg);
+		background: var(--surface-2);
 	}
 
 	.code-copy-btn[data-copied="true"] {
-		color: var(--signal);
+		color: var(--brand-text);
 	}
 </style>

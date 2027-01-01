@@ -42,73 +42,77 @@ This template ships with `.mcp.json`, `.cursor/mcp.json`, and `.vscode/mcp.json`
 - When Astro's cache is enabled, pass content-query hints to `Astro.cache.set(cacheHint)`. Use the `WithCacheHint` variants for site settings, menus, taxonomies, and widget areas rendered by cached routes.
 - Taxonomy names in queries must match the seed's `"name"` field exactly (e.g., `"category"` not `"categories"`).
 
-## This Template
+## This Site
 
-A blog with posts, pages, categories, tags, full-text search, and RSS. Designed for personal writing, technical writing, indie newsletters, and anything where the writing is the product. Neutral editorial aesthetic: a framed layout with hairline rails, white cards on an off-white canvas, Inter with JetBrains Mono labels, and real article structure with bylines and reading time.
+sahil.fyi — a public engineering notebook built on EmDash: atomic notes (TILs, labs, links, essays), a working glossary, multi-part series, selected projects, full-text search, and RSS. Aesthetic: **cool-paper technical** — light grey paper, white surfaces, ultramarine blue, highlighter yellow; Barlow Condensed display, Barlow text, Geist Mono data.
 
 ## Pages
 
-| Page        | Path               | What it shows                                                                                                                  |
-| ----------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| Home        | `/`                | Site title and tagline, featured post card (first post with an image), latest posts grid                                       |
-| All posts   | `/posts`           | Post rows with thumbnails, excerpts, bylines, and tag chips; cursor pagination                                                 |
-| Post detail | `/posts/[slug]`    | Tags, title, excerpt, featured image, then a three-column reading view: meta rail, body, table of contents and sidebar widgets |
-| Search      | `/search`          | Full-text search over posts; matching title terms are highlighted                                                              |
-| Page        | `/pages/[slug]`    | Static page content (Portable Text)                                                                                            |
-| Category    | `/category/[slug]` | Card grid of posts in a category                                                                                               |
-| Tag         | `/tag/[slug]`      | Card grid of posts with a tag                                                                                                  |
-| RSS         | `/rss.xml`         | Generated feed                                                                                                                 |
+| Page           | Path                 | What it shows                                                                                                      |
+| -------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Home           | `/`                  | Hero ("Building in public, thinking in systems."), latest note card, the corpus map, work, notes, glossary, digest  |
+| Notes          | `/notes`             | The log — filterable stream, format tabs (til/lab/link/essay), inline short notes, cursor pagination              |
+| Note detail    | `/notes/[slug]`      | Title + excerpt, prose, right rail with the **local graph**, series box and contents; reading progress             |
+| Glossary       | `/glossary`          | A–Z list with sticky letter index, category chips, live filter                                                    |
+| Glossary term  | `/glossary/[slug]`   | Term, definition lead, body, mentions, prev/next                                                                   |
+| Series         | `/series`            | Multi-part builds with part lists                                                                                  |
+| Series detail  | `/series/[slug]`     | Ordered parts with numbered steps                                                                                  |
+| Search         | `/search`            | Full-text search over notes with highlighted snippets                                                              |
+| Tag            | `/tag/[slug]`        | Notes filed under a tag                                                                                            |
+| Page           | `/pages/[slug]`      | Static page content (Portable Text)                                                                                |
+| 404            | —                    | Oversized condensed 404 with highlighted zero                                                                     |
+| Feeds          | `/rss.xml`, `/llms.txt`, `/sitemap.xml` | Generated feeds / alt formats                                                            |
 
 ## Schema
 
-- `posts` collection: `title`, `featured_image`, `content` (Portable Text), `excerpt` (text).
-- `pages` collection: `title`, `content` (Portable Text). Used for `/about` etc.
-- Taxonomies: `category`, `tag`.
-- Single `primary` menu (Home, About, Posts by default).
+- `posts` collection: `title`, `featured_image`, `content` (Portable Text), `excerpt` (text), `series_order` (number).
+- `glossary` collection: `term`, `aliases`, `definition`, `category`, `content` (Portable Text).
+- `pages` collection: `title`, `content` (Portable Text).
+- Taxonomies: `category` (formats: til / lab / link / essay), `tag`, `series`.
 
-Site settings have `title` and `tagline`. The title renders in the header, the home page intro, and the footer; the tagline renders under the title in the home page intro and in the footer.
+Site settings have `title` and `tagline`.
 
 ## Visual character
 
-The palette is neutral: an off-white canvas (`--color-bg`), white surfaces (`--color-surface`), and near-black ink. `--color-brand` is ink too -- it drives buttons, links, focus rings, and the site monogram. Dark mode inverts the same scale.
+**Cool paper, ultramarine, highlighter.** Light mode: cool grey paper (`#f3f4f6`), white surfaces, near-black ink, ultramarine `--brand` (`#2433f0`) for fills/links, highlighter yellow `--hi` (`#e6ff3d`) reserved for the single marked phrase, selection, and the "lab" format. Dark mode: `#0a0b0e` paper, `#13151a` surfaces, lighter ultramarine ink. Every colour is declared once with `light-dark()` in `src/styles/theme.css`; `:root.light` / `:root.dark` set `color-scheme` from a cookie before first paint. There is no grain, no serif, no terracotta.
 
-Every page sits in a frame: two hairline rails run the full height of the page, and each full-width section (`.band`) is ruled off with a hairline that meets the rails at a small crosshair. Cards are white with a 1px ring and a soft shadow, and their images are inset so the corners stay concentric (`--radius-xl` card = `--radius-lg` image + `--card-padding`).
+Type: **Barlow Condensed** (`--display`, weights 500–700) for every heading, wordmark and big number — always tight and bold; **Barlow** (`--sans`) for body and UI; **Geist Mono** (`--mono`) only for dates, counts, code and paths. Fonts live in `astro.config.mjs` under `fonts:`.
 
-Type is **Inter** on `--font-body` for everything, with weight and size carrying the hierarchy. **JetBrains Mono** on `--font-mono` sets code and the small uppercase labels (`.eyebrow`) used for section names and meta. Page titles use `--font-size-display` with tight tracking; the home intro pairs the site title with the tagline as a muted second line.
+Shell: a 64px sticky top bar (`--bar-h`) with the `sahil.fyi` wordmark (the dot in ultramarine), four text links (Notes, Glossary, Series, Work), a search button (`⌘K` / `/` opens a `<dialog>` with EmDash LiveSearch — instant, no animation) and a theme toggle. Below 860px the nav collapses into a full-screen `<dialog>` menu with large condensed links. The footer is a dark ink block in both themes.
 
-The article layout is the standout feature: a meta rail (authors, date, reading time), a 680px body column, and a rail with the table of contents and sidebar widgets. Below 1100px it collapses to one column, the table of contents is hidden, and the widgets move under the article. Don't flatten it on desktop -- the layout signals "this is something to read".
+Signature pieces:
+
+- **Corpus map** (home, canvas): every note (ink dot) and glossary term (ultramarine square) laid out with a Fruchterman–Reingold force layout over real `[[wiki]]` links (`computeCorpusGraph` in `src/utils/wiki.ts`). Nodes are labelled when the notebook is small (≤ 26 nodes, desktop). Hover tooltips, drag to pull, click to open. Static under `prefers-reduced-motion`.
+- **Local graph** (`src/components/LocalGraph.astro`): the note's own links, backlinks and terms in the right rail. Keep it on every note; show the isolated fallback when there are no links.
+- Motion is deliberately thin: CSS hover/press states (130–180ms), one menu-in animation, and the graphs. No scroll reveals, no custom cursor, no view-transition tricks, no shot mode. Keyboard-opened surfaces (search, menu) are instant.
 
 ## Customisation
 
-Design tokens live in `src/styles/tokens.css` with their default values. To restyle the site, override tokens in `src/styles/theme.css` -- declarations there are unlayered, so they always beat the `@layer base` defaults. Don't edit `tokens.css` or `Base.astro` for visual changes.
+All design tokens live in `src/styles/theme.css` (palette, type, radii, motion, layout, plus the EmDash `--color-*` / `--emdash-search-*` mappings). `src/styles/tokens.css` is the untouched template default and is not imported. Reading styles are in `src/styles/prose.css`. Page shells use page-local `<style>` blocks and the shared primitives from `theme.css`: `.wrap`, `.btn` / `.btn--brand`, `.fmt-pill`, `.field`, `.card`, `.kicker`, `.mark`, `.mono`, `.ulink`.
 
-Colours are defined with `light-dark(<light>, <dark>)`, so each token carries both modes. Overriding with a plain colour changes light and dark at once; use `light-dark()` in the override to keep them distinct. There is no separate dark palette to maintain. To give the site a colour, set `--color-brand`, `--color-brand-hover`, and `--color-on-brand` together: `--color-on-brand` defaults to near-black in dark mode, to sit on the light ink brand.
-
-Webfonts are configured in `astro.config.mjs` under `fonts:`. To swap the body face, change the `name:` for the entry bound to `cssVariable: "--font-body"`. Good alternatives: Geist, IBM Plex Sans, Söhne (if you have a licence), Public Sans. If you want a serif-bodied blog, swap to a humanist serif like Source Serif, Crimson Pro, or Lora -- but then also raise `--font-size-base` to `1.0625rem` for readability. To give headings their own face (or use a system font) without touching the font pipeline, override `--font-heading` or `--font-body` in `theme.css`.
-
-`Base.astro` defines the shared building blocks every page uses: `.frame` (content width, aligned with the rails), `.band` and `.section` (full-width sections), `.intro`, `.eyebrow`, `.chip`, `.btn`, and `.post-grid`. Posts render through `src/components/PostCard.astro` (`card`, `feature`, and `row` variants) and bylines through `src/components/Byline.astro`.
-
-CSS variables worth knowing (see `tokens.css` for the full list):
-
-- `--color-brand`, `--color-brand-hover`, `--color-on-brand`, `--color-brand-ring`
-- `--color-bg`, `--color-surface`, `--color-fill`, `--color-text`, `--color-text-secondary`, `--color-muted`, `--color-border`, `--color-ring`
-- `--font-body`, `--font-heading`, `--font-mono`
-- `--font-weight-heading` / `--font-weight-display` (both 600) -- heading weights; lower them if you switch to a serif
-- `--font-size-display` -- page titles
-- `--radius-sm` / `--radius` / `--radius-lg` / `--radius-xl` / `--radius-full`, `--card-padding`
-- `--shadow-card`, `--shadow-card-hover`
-- `--content-width` (680px) -- article body column
-- `--wide-width` (1200px) -- the frame, rails included
-- `--frame-margin` / `--frame-padding` -- space outside and inside the rails
-- `--meta-col-width` (180px) / `--gutter-width` (200px) -- the article rails
-- `--avatar-size-{xs,sm,md,lg}` -- byline avatar sizes
+Useful variables: `--paper`, `--surface`, `--surface-2`, `--ink`, `--ink-2`, `--muted`, `--subtle`, `--line`, `--line-strong`, `--brand`, `--brand-hover`, `--brand-text`, `--brand-soft`, `--on-brand`, `--hi`, `--hi-ink`, `--ok`, `--display`, `--sans`, `--mono`, `--maxw`, `--gutter`, `--bar-h`, `--prose-max`, `--r-xs`…`--r-xl`, `--r-pill`, `--ease-out`, `--ease-in-out`, `--dur-fast`, `--dur`, `--dur-slow`, `--shadow`, `--shadow-lg`.
 
 ## What not to do
 
-- Don't add a second accent colour or coloured section backgrounds. If the site needs a colour, it goes in `--color-brand`.
-- Don't replace Inter with a display sans (Bebas, Anton, etc.). Headings rely on weight and size, not novelty faces.
-- Don't break the frame: new sections should be `.band` elements with their content in a `.frame`, so the rails and rules line up.
-- Don't collapse the article rails on desktop -- they're part of the reading experience.
-- Don't use stock blog copy ("Welcome to my blog", "Stay tuned for more"). Write a real tagline that says what this blog is about.
-- Don't seed the home page with three identical placeholder posts. If you only have one real post, show one real post.
+- Don't reintroduce the defaults this design replaced: warm cream paper, serif display type, terracotta accents, hairline-ruled broadsheet layouts, numbered `01 / 02` eyebrows, fake instruments (clocks, tickers, radar dials), custom cursors, scroll-reveal everything, or shot-frame toggles.
+- Don't remove the local graph from `/notes/[slug]` — the right rail (graph, series, contents) is the reading-room signature. Collapse it below 960px only.
+- Don't add a third accent colour. Ultramarine fills/links and highlighter yellow only; the highlighter marks one phrase per view, not whole blocks.
+- Don't use Barlow Condensed for running prose or Geist Mono for anything but data/code.
+- Don't put notes or glossary terms on a uniform card grid — the log is a list, the lexicon is a dictionary, series are numbered steps.
+- Don't write stock blog copy. No placeholder posts.
+- Nav paths are `/`, `/notes`, `/glossary`, `/series`, `/#work`.
+- Don't use arrow glyphs anywhere in the UI (`→`, `←`, `↗`, `->`). Use words (Next, Previous, All notes, GitHub) or nothing at all.
+- Don't use em dashes (`—`) anywhere: copy, page titles, meta descriptions, JSON-LD, ARIA labels or code comments. Use a colon, comma, middle dot (`·`) or a new sentence.
+- Don't build the kicker-label card: no small uppercase label above a title followed by a blurb and links (the "ENCRYPTED PRODUCTIVITY SUITE / prefill.here / description" block). No uppercase transform on decorative labels at all. Work is a plain list: project name, one plain sentence, links.
+
 - Comments are enabled on posts and rendered on the post detail page. Configure moderation before publishing the site, or remove `commentsEnabled` and the comments UI together.
+
+## Content sessions
+
+Content planning and writing (glossary entries, atomic notes, 101 essays, series) follow the local, git-ignored docs:
+
+- `docs/content-workflow.md` -- the working agreement. Pi supplies the content for **one unit per turn** (one glossary entry or one atomic note) **in chat only** -- never written to a file; Sahil rewrites it in his own words; Pi reviews, ticks the plan checkbox, and stops. Never batch, never get ahead.
+- `docs/language-tracks.md` -- the playbook: the ladder (glossary -> atomic notes -> 101 essay -> series), the registry of the five tracks (Blood, Rust, Zig, C, Odin), note contract and cross-language clusters.
+- `docs/<lang>/notes-plan.md` -- per-track note inventory with checkboxes, series map, 101 spec, glossary wave A.
+
+Before delivering a unit, Pi checks the track's plan for the next ready row and verifies every snippet/claim against the pinned toolchain.

@@ -15,8 +15,7 @@ export default defineConfig({
 	},
 	vite: {
 		css: {
-			// Keep light-dark() native so the footer theme switcher works in
-			// production. For older browsers, Lightning CSS otherwise rewrites
+			// Keep light-dark() native so the theme switcher works in production. For older browsers, Lightning CSS otherwise rewrites
 			// it into variables that follow only prefers-color-scheme, which the
 			// :root.light / :root.dark color-scheme rules in Base.astro can't
 			// reach. Browsers without light-dark() get the light fallback in
@@ -34,23 +33,26 @@ export default defineConfig({
 	fonts: [
 		{
 			provider: fontProviders.google(),
-			name: "Bricolage Grotesque",
+			name: "Barlow Condensed",
 			cssVariable: "--font-display",
 			weights: [500, 600, 700],
-			fallbacks: ["ui-sans-serif", "system-ui", "-apple-system", "sans-serif"],
+			styles: ["normal"],
+			fallbacks: ["ui-sans-serif", "system-ui", "sans-serif"],
 		},
 		{
 			provider: fontProviders.google(),
-			name: "DM Sans",
+			name: "Barlow",
 			cssVariable: "--font-body",
-			weights: [400, 500, 600],
-			fallbacks: ["ui-sans-serif", "system-ui", "-apple-system", "sans-serif"],
+			weights: [400, 500, 600, 700],
+			styles: ["normal"],
+			fallbacks: ["ui-sans-serif", "system-ui", "sans-serif"],
 		},
 		{
 			provider: fontProviders.google(),
-			name: "Fira Code",
+			name: "Geist Mono",
 			cssVariable: "--font-mono",
 			weights: [400, 500, 600],
+			styles: ["normal"],
 			fallbacks: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
 		},
 	],

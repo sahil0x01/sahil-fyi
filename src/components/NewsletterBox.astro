@@ -6,33 +6,16 @@ const { compact = false } = Astro.props;
 const SUBSTACK_BASE = "https://sahil0x01.substack.com/subscribe";
 ---
 
-<section class:list={["nl-box", compact && "nl-box--compact"]} aria-label="Weekly digest">
-	<div class="nl-box__copy">
-		<div class="nl-box__head">
-			<p class="nl-box__title">weekly digest</p>
-			<a
-				href="https://sahil0x01.substack.com"
-				target="_blank"
-				rel="noopener noreferrer"
-				class="nl-box__via"
-			>
-				substack
-			</a>
-		</div>
-		<p class="nl-box__desc">
-			Notes, TILs, and lab logs once a week.
+<section class:list={["nl", compact && "nl--compact"]} aria-label="Weekly digest">
+	<div class="nl__copy">
+		<p class="nl__title">One email a week.</p>
+		<p class="nl__desc">
+			Notes, TILs and lab logs on <a href="https://sahil0x01.substack.com" target="_blank" rel="noopener noreferrer">on Substack</a>.
 		</p>
 	</div>
 
-	<form
-		action={SUBSTACK_BASE}
-		method="get"
-		target="_blank"
-		class="nl-form"
-	>
-		<label for={compact ? "nl-email-compact" : "nl-email"} class="sr-only">
-			Email address
-		</label>
+	<form action={SUBSTACK_BASE} method="get" target="_blank" class="nl__form">
+		<label for={compact ? "nl-email-compact" : "nl-email"} class="sr-only">Email address</label>
 		<input
 			id={compact ? "nl-email-compact" : "nl-email"}
 			type="email"
@@ -40,124 +23,116 @@ const SUBSTACK_BASE = "https://sahil0x01.substack.com/subscribe";
 			required
 			placeholder="you@domain.com"
 			autocomplete="email"
-			class="nl-form__input"
+			class="nl__input"
 		/>
-		<button type="submit" class="nl-form__btn">
-			subscribe
-		</button>
+		<button type="submit" class="nl__btn">Subscribe</button>
 	</form>
 </section>
 
 <style>
-	.nl-box {
-		margin-top: 28px;
-		padding-top: 18px;
-		border-top: 1px solid var(--hair);
+	.nl {
+		margin-top: clamp(3rem, 6vw, 4.5rem);
+		padding: clamp(1.6rem, 3.4vw, 2.4rem);
+		border-radius: var(--r-xl);
+		background: var(--surface);
+		border: 1px solid var(--line);
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 12px 24px;
+		gap: 18px 32px;
 	}
 
-	.nl-box--compact {
+	.nl--compact {
 		margin-top: 0;
-		padding-top: 0;
-		border-top: 0;
 	}
 
-	.nl-box__head {
-		display: flex;
-		align-items: baseline;
-		gap: 10px;
-		margin-bottom: 2px;
-	}
-
-	.nl-box__title {
-		margin: 0;
-		font-family: var(--mono);
-		font-size: 12px;
+	.nl__title {
+		margin: 0 0 4px;
+		font-family: var(--display);
 		font-weight: 600;
+		font-size: clamp(1.8rem, 3vw, 2.3rem);
+		line-height: 1;
+		letter-spacing: -0.004em;
 		color: var(--ink);
 	}
 
-	.nl-box__via {
-		font-family: var(--mono);
-		font-size: 11px;
-		color: var(--subtle);
-		transition: color var(--dur-fast) var(--ease-out);
-	}
-
-	.nl-box__via:hover {
-		color: var(--ink);
-		text-decoration: underline;
-		text-underline-offset: 3px;
-	}
-
-	.nl-box__desc {
+	.nl__desc {
 		margin: 0;
-		font-size: 13px;
+		font-size: 15px;
 		color: var(--muted);
 	}
 
-	.nl-form {
-		display: flex;
-		gap: 6px;
-		min-width: 260px;
+	.nl__desc a {
+		color: var(--brand-text);
+		font-weight: 600;
 	}
 
-	.nl-form__input {
+	.nl__desc a:hover {
+		color: var(--ink);
+	}
+
+	.nl__form {
+		display: flex;
+		gap: 8px;
+		flex: 0 1 380px;
+		min-width: min(280px, 100%);
+	}
+
+	.nl__input {
 		flex: 1;
 		min-width: 0;
-		height: 30px;
-		padding: 0 10px;
-		border-radius: var(--r-md);
-		border: 1px solid var(--hair);
-		background: var(--surface);
+		height: 44px;
+		padding: 0 13px;
+		border: 1px solid var(--line-strong);
+		border-radius: var(--r-sm);
+		background: var(--paper);
 		color: var(--ink);
-		font-family: var(--mono);
-		font-size: 12px;
+		font-family: var(--sans);
+		font-size: 15px;
 		transition:
-			border-color var(--dur-fast) var(--ease-out),
-			background-color var(--dur-fast) var(--ease-out);
+			border-color var(--dur-fast) ease,
+			box-shadow var(--dur-fast) ease;
 	}
 
-	.nl-form__input::placeholder {
+	.nl__input::placeholder {
 		color: var(--subtle);
 	}
 
-	.nl-form__input:focus {
+	.nl__input:focus {
 		outline: none;
-		border-color: var(--ink);
-		background: var(--paper);
+		border-color: var(--brand-text);
+		box-shadow: 0 0 0 3px var(--brand-soft);
 	}
 
-	.nl-form__btn {
-		height: 30px;
-		padding: 0 12px;
-		border-radius: var(--r-md);
-		border: 1px solid var(--hair-strong);
-		background: var(--ink);
-		color: var(--paper);
-		font-family: var(--mono);
-		font-size: 11.5px;
+	.nl__btn {
+		height: 44px;
+		padding: 0 18px;
+		border-radius: var(--r-sm);
+		border: 1px solid var(--brand);
+		background: var(--brand);
+		color: var(--on-brand);
+		font-family: var(--sans);
+		font-size: 14.5px;
+		font-weight: 600;
 		cursor: pointer;
+		white-space: nowrap;
 		transition:
-			opacity var(--dur-fast) var(--ease-out),
-			transform var(--dur-fast) var(--ease-spring);
+			background-color var(--dur-fast) ease,
+			transform var(--dur-fast) ease;
 	}
 
-	.nl-form__btn:hover {
-		opacity: 0.86;
+	.nl__btn:hover {
+		background: var(--brand-hover);
 	}
 
-	.nl-form__btn:active {
-		transform: scale(0.97);
+	.nl__btn:active {
+		transform: scale(0.98);
 	}
 
-	@media (max-width: 500px) {
-		.nl-form {
-			width: 100%;
+	@media (max-width: 560px) {
+		.nl__form {
+			flex: 1 1 100%;
 		}
 	}
 </style>
