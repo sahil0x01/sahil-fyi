@@ -175,7 +175,10 @@ const homeJsonLd = [
 
 					<p class="hero__lead">
 						I'm Sahil, a software engineer. I write about programming languages, systems
-						and inference, and build projects like prefill.here and Odin by Example.
+						and inference, and build projects like{" "}
+						<a href="https://prefill.here" target="_blank" rel="noopener noreferrer">prefill.here</a>{" "}
+						and{" "}
+						<a href="https://odinbyexample.com" target="_blank" rel="noopener noreferrer">Odin by Example</a>.
 					</p>
 
 					<div class="hero__cta">
@@ -816,6 +819,23 @@ const homeJsonLd = [
 		font-size: 18px;
 		line-height: 1.55;
 		color: var(--muted);
+	}
+
+	.hero__lead a {
+		color: var(--ink);
+		font-weight: 600;
+		text-decoration: underline;
+		text-decoration-thickness: 1.5px;
+		text-underline-offset: 3px;
+		text-decoration-color: color-mix(in srgb, var(--brand-text) 55%, transparent);
+		transition:
+			color var(--dur-fast) ease,
+			text-decoration-color var(--dur-fast) ease;
+	}
+
+	.hero__lead a:hover {
+		color: var(--brand-text);
+		text-decoration-color: currentColor;
 	}
 
 	.hero__cta {
