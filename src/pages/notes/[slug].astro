@@ -173,6 +173,7 @@ const hasHeadings = (post.data.content ?? []).some(
 const hasRail = hasHeadings || hasGraph || Boolean(seriesTerm);
 
 const noteUrl = `${origin}/notes/${post.id}`;
+const ogImage = `${origin}/og/notes/${post.id}.png`;
 const noteJsonLd = [
 	{
 		"@type": "TechArticle",
@@ -184,7 +185,7 @@ const noteJsonLd = [
 		dateModified: post.data.updatedAt.toISOString(),
 		author: { "@type": "Person", name: "Sahil", url: origin },
 		keywords: tags.map((t) => t.slug).join(", ") || undefined,
-		...(featuredImageUrl ? { image: featuredImageUrl } : {}),
+		image: ogImage,
 	},
 	{
 		"@type": "BreadcrumbList",
@@ -201,7 +202,7 @@ const noteJsonLd = [
 	title={noteTitle}
 	pageTitle={seo.ogTitle}
 	description={seo.description}
-	image={seo.ogImage}
+	image={ogImage}
 	canonical={seo.canonical || noteUrl}
 	robots={seo.robots}
 	type="article"

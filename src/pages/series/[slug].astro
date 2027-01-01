@@ -52,6 +52,7 @@ const seriesJsonLd = {
 	title={`${term.label} · Series`}
 	description={term.description || `Read the ${term.label} series in order.`}
 	canonical={`${origin}/series/${term.slug}`}
+	image={`${origin}/og/series/${term.slug}.png`}
 	robots={orderedPosts.length === 0 ? "noindex, follow" : undefined}
 	jsonLd={seriesJsonLd}
 >

@@ -116,6 +116,7 @@ const jsonLd = [
 	title={`${term} · Glossary`}
 	description={definition}
 	canonical={termUrl}
+	image={`${origin}/og/glossary/${entry.id}.png`}
 	type="article"
 	content={{ collection: "glossary", id: entry.data.id, slug }}
 	jsonLd={jsonLd}
