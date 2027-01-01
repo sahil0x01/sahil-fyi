@@ -74,7 +74,7 @@ Site settings have `title` and `tagline`.
 
 ## Visual character
 
-**Cool paper, ultramarine, highlighter.** Light mode: cool grey paper (`#f3f4f6`), white surfaces, near-black ink, ultramarine `--brand` (`#2433f0`) for fills/links, highlighter yellow `--hi` (`#e6ff3d`) reserved for the single marked phrase, selection, and the "lab" format. Dark mode: `#0a0b0e` paper, `#13151a` surfaces, lighter ultramarine ink. Every colour is declared once with `light-dark()` in `src/styles/theme.css`; `:root.light` / `:root.dark` set `color-scheme` from a cookie before first paint. There is no grain, no serif, no terracotta.
+**Cool paper, ultramarine, highlighter.** Light mode: cool grey paper (`#f3f4f6`), white surfaces, near-black ink, ultramarine `--brand` (`#2433f0`) for fills/links, highlighter yellow `--hi` (`#e6ff3d`) reserved for the single marked phrase, selection, and the "lab" format. Dark mode: `#0a0b0e` paper, `#13151a` surfaces, lighter ultramarine ink. Every colour is declared once with `light-dark()` in `src/styles/theme.css`; `:root.light` / `:root.dark` set `color-scheme` from a cookie before first paint. The paper carries a fixed, faint dot grid (`body::before`, `--grid-dot`, 22px spacing), the same grain as the map and graph cards. There is no grain image, no serif, no terracotta.
 
 Type: **Barlow Condensed** (`--display`, weights 500–700) for every heading, wordmark and big number — always tight and bold; **Barlow** (`--sans`) for body and UI; **Geist Mono** (`--mono`) only for dates, counts, code and paths. Fonts live in `astro.config.mjs` under `fonts:`.
 
