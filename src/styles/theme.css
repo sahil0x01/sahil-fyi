@@ -32,7 +32,7 @@
 	--hi-ink: #10140a;
 
 	/* Page pattern: dot grid, same grain as the map cards */
-	--grid-dot: light-dark(rgb(36 51 240 / 0.11), rgb(142 155 255 / 0.13));
+	--grid-dot: light-dark(rgb(36 51 240 / 0.26), rgb(142 155 255 / 0.28));
 
 	--ok: light-dark(#0b8a5f, #46d79b);
 	--ok-soft: light-dark(rgb(11 138 95 / 0.12), rgb(70 215 155 / 0.16));
@@ -166,9 +166,9 @@ body::before {
 	inset: 0;
 	z-index: -1;
 	pointer-events: none;
-	background-image: radial-gradient(var(--grid-dot) 1.1px, transparent 1.1px);
+	background-image: radial-gradient(var(--grid-dot) 1.4px, transparent 1.4px);
 	background-size: 22px 22px;
-	background-position: -1px -1px;
+	background-position: -1.5px -1.5px;
 }
 
 ::selection {
