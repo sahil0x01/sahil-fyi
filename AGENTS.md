@@ -50,7 +50,7 @@ sahil.fyi — a public engineering notebook built on EmDash: atomic notes (TILs,
 
 | Page           | Path                 | What it shows                                                                                                      |
 | -------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Home           | `/`                  | Hero ("Building in public, thinking in systems."), latest note card, the corpus map, work, notes, glossary, digest  |
+| Home           | `/`                  | Hero ("How the machine works, one note at a time."), latest note card, the corpus map, work, notes, glossary, digest  |
 | Notes          | `/notes`             | The log — filterable stream, format tabs (til/lab/link/essay), inline short notes, cursor pagination              |
 | Note detail    | `/notes/[slug]`      | Title + excerpt, prose, right rail with the **local graph**, series box and contents; reading progress             |
 | Glossary       | `/glossary`          | A–Z list with sticky letter index, category chips, live filter                                                    |

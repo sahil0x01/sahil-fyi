@@ -6,8 +6,8 @@ export const prerender = false;
 export const GET: APIRoute = async () => {
 	try {
 		const png = await renderOg({
-			title: "Building in public, thinking in systems.",
-			line: "Notes on systems, inference and programming languages.",
+			title: "How the machine works, one note at a time.",
+			line: "Notes on programming languages, systems and inference.",
 			url: "sahil.fyi",
 		});
 		return new Response(png as unknown as BodyInit, { headers: OG_CACHE_HEADERS });
