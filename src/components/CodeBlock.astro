@@ -1,5 +1,6 @@
 ---
 import { Code } from "astro:components";
+import { highlightBlood } from "../utils/blood-highlight";
 
 interface Props {
 	node?: {
@@ -15,9 +16,11 @@ interface Props {
 const props = Astro.props;
 const block = props.node ?? props;
 const rawCode = typeof block.code === "string" ? block.code : "";
-const lang = (block.language || "text").toLowerCase() as Parameters<typeof Code>[0]["lang"];
+const rawLang = (block.language || "text").toLowerCase();
+const lang = rawLang as Parameters<typeof Code>[0]["lang"];
 const filename = block.filename || "";
-const label = filename || (lang !== "text" ? lang : "text");
+const label = filename || (rawLang !== "text" ? rawLang : "text");
+const bloodHtml = rawLang === "blood" ? await highlightBlood(rawCode) : null;
 ---
 
 <div class="code-block">
@@ -33,12 +36,18 @@ const label = filename || (lang !== "text" ? lang : "text");
 		</button>
 	</div>
 	<div class="code-block__body">
-		<Code
-			code={rawCode}
-			lang={lang}
-			themes={{ light: "github-light", dark: "github-dark-default" }}
-			defaultColor={false}
-		/>
+		{
+			bloodHtml ? (
+				<Fragment set:html={bloodHtml} />
+			) : (
+				<Code
+					code={rawCode}
+					lang={lang}
+					themes={{ light: "github-light", dark: "github-dark-default" }}
+					defaultColor={false}
+				/>
+			)
+		}
 	</div>
 </div>
 
@@ -69,7 +78,7 @@ const label = filename || (lang !== "text" ? lang : "text");
 		user-select: none;
 	}
 
-	.code-block__body :global(pre.astro-code) {
+	.code-block__body :global(pre) {
 		margin: 0;
 		padding: 14px 16px;
 		overflow-x: auto;
@@ -79,28 +88,28 @@ const label = filename || (lang !== "text" ? lang : "text");
 		line-height: 1.6;
 	}
 
-	.code-block__body :global(pre.astro-code code) {
+	.code-block__body :global(pre code) {
 		font-family: var(--mono);
 		background: transparent;
 		border: 0;
 		padding: 0;
 	}
 
-	.code-block__body :global(.astro-code span) {
+	.code-block__body :global(pre span) {
 		color: light-dark(var(--shiki-light), var(--shiki-dark));
 	}
 
 	@media (prefers-color-scheme: dark) {
-		:global(:root:not(.light)) .code-block__body :global(.astro-code span) {
+		:global(:root:not(.light)) .code-block__body :global(pre span) {
 			color: var(--shiki-dark);
 		}
 	}
 
-	:global(:root.dark) .code-block__body :global(.astro-code span) {
+	:global(:root.dark) .code-block__body :global(pre span) {
 		color: var(--shiki-dark);
 	}
 
-	:global(:root.light) .code-block__body :global(.astro-code span) {
+	:global(:root.light) .code-block__body :global(pre span) {
 		color: var(--shiki-light);
 	}
 
