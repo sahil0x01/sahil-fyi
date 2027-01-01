@@ -4,6 +4,48 @@
  * Geist Mono data. Ultramarine + highlighter yellow, nothing else.
  */
 
+/* Community Sans (communitysans.com), SIL Open Font License 1.1.
+   Self-hosted in public/fonts/community-sans. Display type stays Barlow Condensed. */
+@font-face {
+	font-family: "Community Sans";
+	src: url("/fonts/community-sans/CommunitySans-Regular.woff2") format("woff2");
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Community Sans";
+	src: url("/fonts/community-sans/CommunitySans-Italic.woff2") format("woff2");
+	font-weight: 400;
+	font-style: italic;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Community Sans";
+	src: url("/fonts/community-sans/CommunitySans-Medium.woff2") format("woff2");
+	font-weight: 500;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Community Sans";
+	src: url("/fonts/community-sans/CommunitySans-SemiBold.woff2") format("woff2");
+	font-weight: 600;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Community Sans";
+	src: url("/fonts/community-sans/CommunitySans-Bold.woff2") format("woff2");
+	font-weight: 700;
+	font-style: normal;
+	font-display: swap;
+}
+
 :root {
 	color-scheme: light dark;
 
@@ -48,7 +90,7 @@
 
 	/* Type */
 	--display: var(--font-display, "Barlow Condensed", ui-sans-serif, system-ui, sans-serif);
-	--sans: var(--font-body, "Barlow", ui-sans-serif, system-ui, sans-serif);
+	--sans: "Community Sans", ui-sans-serif, system-ui, sans-serif;
 	--mono: var(--font-mono, "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace);
 
 	/* Radii */

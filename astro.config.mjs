@@ -41,14 +41,6 @@ export default defineConfig({
 		},
 		{
 			provider: fontProviders.google(),
-			name: "Barlow",
-			cssVariable: "--font-body",
-			weights: [400, 500, 600, 700],
-			styles: ["normal"],
-			fallbacks: ["ui-sans-serif", "system-ui", "sans-serif"],
-		},
-		{
-			provider: fontProviders.google(),
 			name: "Geist Mono",
 			cssVariable: "--font-mono",
 			weights: [400, 500, 600],
