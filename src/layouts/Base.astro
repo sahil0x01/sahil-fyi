@@ -102,6 +102,14 @@ const year = new Date().getFullYear();
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<meta name="color-scheme" content="light dark" />
+		<script is:inline>
+			window.dataLayer = window.dataLayer || [];
+			function gtag() {
+				window.dataLayer.push(arguments);
+			}
+			gtag("js", new Date());
+		</script>
+		<script is:inline async src="https://www.googletagmanager.com/gtm.js?id=GTM-PQNK6LX4"></script>
 		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 		<link
 			rel="preload"
@@ -169,6 +177,14 @@ const year = new Date().getFullYear();
 		</script>
 	</head>
 	<body>
+		<noscript>
+			<iframe
+				src="https://www.googletagmanager.com/ns.html?id=GTM-PQNK6LX4"
+				height="0"
+				width="0"
+				style="display:none;visibility:hidden"
+			></iframe>
+		</noscript>
 		<EmDashBodyStart page={pageCtx} />
 		<a href="#main" class="skip-link">Skip to content</a>
 
