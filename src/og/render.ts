@@ -99,8 +99,8 @@ function wallUri(): Promise<string> {
 	return wallPromise;
 }
 
-function accent(spec: { w: number; h: number; svg: string; rotate: number }, height: number): string {
-	return `<img src="${svgUri(spec.svg)}" style="width:${((height * spec.w) / spec.h).toFixed(1)}px;height:${height}px;" />`;
+function accent(spec: { w: number; h: number; svg: string; rotate: number }): string {
+	return `<img src="${svgUri(spec.svg)}" style="width:${spec.w}px;height:${spec.h}px;" />`;
 }
 
 async function cardHtml(card: OgCard): Promise<string> {
@@ -112,15 +112,15 @@ async function cardHtml(card: OgCard): Promise<string> {
 	return `<div style="display:flex;position:relative;width:1200px;height:630px;background:#f3f4f6;overflow:hidden;font-family:'Barlow';">
 	<img src="${wall}" style="position:absolute;left:0;top:0;width:1200px;height:630px;" />
 
-	<!-- soft paper wash on the left so the copy reads over the blackboard -->
-	<div style="position:absolute;left:0;top:0;width:1200px;height:630px;background-image:linear-gradient(90deg, rgba(243,244,246,0.93) 0%, rgba(243,244,246,0.88) 30%, rgba(243,244,246,0.68) 50%, rgba(243,244,246,0.26) 72%, rgba(243,244,246,0) 94%);"></div>
+	<!-- a barely-there paper wash so the copy reads over the board -->
+	<div style="position:absolute;left:0;top:0;width:1200px;height:630px;background-image:linear-gradient(90deg, rgba(243,244,246,0.9) 0%, rgba(243,244,246,0.83) 22%, rgba(243,244,246,0.55) 42%, rgba(243,244,246,0.16) 66%, rgba(243,244,246,0) 84%);"></div>
 
-	<!-- louder work on the board, sitting above the wash -->
+	<!-- louder work on the board -->
 	<div style="position:absolute;left:838px;top:134px;display:flex;background:#e6ff3d;padding:11px 18px;border-radius:8px;transform:rotate(${SOFTMAX_ACCENT.rotate}deg);">
-		${accent(SOFTMAX_ACCENT, 40)}
+		${accent(SOFTMAX_ACCENT)}
 	</div>
 	<div style="position:absolute;left:744px;top:514px;display:flex;align-items:center;border:2px solid rgba(36,51,240,0.34);border-radius:12px;padding:9px 16px;transform:rotate(${KV_ACCENT.rotate}deg);">
-		${accent(KV_ACCENT, 23)}
+		${accent(KV_ACCENT)}
 	</div>
 
 	<div style="position:absolute;left:0;top:0;width:1200px;height:630px;display:flex;flex-direction:column;padding:52px 60px 42px;box-sizing:border-box;">

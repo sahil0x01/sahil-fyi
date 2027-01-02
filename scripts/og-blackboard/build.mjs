@@ -1,117 +1,111 @@
-// Regenerates src/og/blackboard.ts: the faded math wall behind OG cards.
-// Needs mathjax-full:  npm i mathjax-full@3.2.2  (in this folder or a parent),
-// then: node scripts/og-blackboard/build.mjs
+// Regenerates src/og/blackboard.ts: the faded, hand-written math board behind
+// every OG card. Equations are laid out by ./hwmath.mjs from glyph outlines of
+// the Kalam handwriting font (OFL, ./Kalam-Regular.ttf) plus stroke-drawn
+// symbols, so the result is pure paths (no fonts needed at render time).
+//
+// Needs opentype.js:  pnpm add -D opentype.js   then:  node scripts/og-blackboard/build.mjs
 import { writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
-import { mathjax } from "mathjax-full/js/mathjax.js";
-import { TeX } from "mathjax-full/js/input/tex.js";
-import { SVG } from "mathjax-full/js/output/svg.js";
-import { liteAdaptor } from "mathjax-full/js/adaptors/liteAdaptor.js";
-import { RegisterHTMLHandler } from "mathjax-full/js/handlers/html.js";
-import { AllPackages } from "mathjax-full/js/input/tex/AllPackages.js";
-
-/* ------------------------------------------------------------------ */
-/* 1. TeX -> MathJax SVG                                              */
-/* ------------------------------------------------------------------ */
-
-const adaptor = liteAdaptor();
-RegisterHTMLHandler(adaptor);
-const tex = new TeX({ packages: AllPackages });
-const svgOut = new SVG({ fontCache: "none" });
-const doc = mathjax.document("", { InputJax: tex, OutputJax: svgOut });
-
-const TEX = [
-	String.raw`\sin x = \frac{\sin 0}{1}\cos x`,
-	String.raw`\lim_{x \to 0} \frac{1 - \cos x}{x}`,
-	String.raw`\lim_{x \to 1} \frac{1 - x^3}{x^2 - 1}`,
-	String.raw`\lim_{x \to \infty} \sqrt{n}\left(\sqrt{n + 2} - \sqrt{n}\right)`,
-	String.raw`(\ln x)' = \frac{1}{x}`,
-	String.raw`(\sqrt{x})' = \frac{1}{2\sqrt{x}}`,
-	String.raw`\int x^n\,dx = \frac{x^{n+1}}{n+1} + C`,
-	String.raw`\int e^t\,dt = e^t + C`,
-	String.raw`\int \frac{dt}{\cos^2 t} = \tan t + C`,
-	String.raw`\int \frac{\ln x}{x}\,dx = \frac{1}{2}\ln^2 x + C`,
-	String.raw`\frac{d}{dt} e^{-t^2} = -2t\,e^{-t^2}`,
-	String.raw`\int_0^{\infty} e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}`,
-	String.raw`\sum_{k=1}^{\infty} \frac{1}{k^2} = \frac{\pi^2}{6}`,
-	String.raw`e^{i\pi} + 1 = 0`,
-	String.raw`\frac{\partial^2 u}{\partial t^2} = c^2 \nabla^2 u`,
-	String.raw`\frac{d}{dx}\left(\frac{1 - x^3}{x^2 - 1}\right) = \frac{-3x^2}{2x}`,
-	String.raw`\frac{x^2 - 5x + 6}{x^2} = 1 - \frac{5}{x} + \frac{6}{x^2}`,
-	String.raw`\frac{4x + 10}{x^2 + 1}`,
-	String.raw`\frac{\sqrt{1 - t^2}}{x^2}`,
-	String.raw`\frac{1}{2}t^2 + C = \frac{1}{2}\ln^2 x + C`,
-	String.raw`dt = \frac{dx}{x};\quad t = \ln x`,
-	String.raw`\int \frac{dt}{2\sqrt{t}} = \sqrt{t} + C`,
-	String.raw`f(x) = \sum_{n=0}^{\infty} a_n (x - x_0)^n`,
-	String.raw`\operatorname{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V`,
-	String.raw`\alpha_{ij} = \frac{e^{s_{ij}}}{\sum_j e^{s_{ij}}}`,
-	String.raw`KV = 2 \cdot L \cdot H_{kv} \cdot d_{head} \cdot T \cdot b`,
-	String.raw`2 \cdot 32 \cdot 8 \cdot 128 \cdot 4096 \cdot 2\,\text{B}`,
-	String.raw`H(X) = -\sum p(x) \log_2 p(x)`,
-	String.raw`KL(p \,\|\, q) = \sum p \log \frac{p}{q}`,
-	String.raw`P(A \mid B) = \frac{P(B \mid A)\,P(A)}{P(B)}`,
-	String.raw`\sigma(z) = \frac{1}{1 + e^{-z}}`,
-	String.raw`\frac{dL}{dw} = \frac{dL}{dy} \cdot \frac{dy}{dw}`,
-	String.raw`\Delta w = -\eta \nabla L`,
-	String.raw`\|x\|_2 = \sqrt{\sum x_i^2}`,
-	String.raw`\cos \theta = \frac{u \cdot v}{\|u\|\,\|v\|}`,
-	String.raw`\det(A - \lambda I) = 0`,
-	String.raw`\operatorname{tr}(AB) = \operatorname{tr}(BA)`,
-	String.raw`\operatorname{rank}(AB) \le \min(\operatorname{rank} A, \operatorname{rank} B)`,
-	String.raw`\operatorname{Var}(X) = E[X^2] - E[X]^2`,
-	String.raw`\mathcal{L} = -\sum y \log \hat{y}`,
-	String.raw`\hat{y} = \arg\max p`,
-	String.raw`\mathrm{PPL} = e^{-\frac{1}{N}\sum \log p}`,
-	String.raw`p = \operatorname{softmax}(z / T)`,
-	String.raw`a^2 + b^2 = c^2`,
-	String.raw`n! = n\cdot(n - 1)!`,
-	String.raw`2^n \ge n^2`,
-	String.raw`z = x^2 + y^2`,
-	String.raw`x - y - 1 = 0`,
-	String.raw`\frac{\alpha \cdot c}{c} = a`,
-	String.raw`\log(ab) = \log a + \log b`,
-	String.raw`\iint f(x, y)\,dA`,
-	String.raw`\oint F \cdot dr = \iint \operatorname{curl} F \cdot dS`,
-	String.raw`\theta = \arctan(y / x)`,
-	String.raw`T = 4096,\ d = 128`,
-	String.raw`\sqrt{1 - t^2}`,
-	String.raw`\frac{1}{x}\,dx = d(\ln x)`,
-	String.raw`t = \ln x`,
-	String.raw`\frac{1}{x}`,
-	String.raw`\sqrt{x}`,
-	String.raw`\frac{x^n}{n!}`,
-	String.raw`\int \frac{dx}{\sqrt{1 - t^2}}`,
-	String.raw`\frac{1}{\sqrt{x}}`,
-	String.raw`\lim_{h \to 0} \frac{f(x + h) - f(x)}{h}`,
-];
-
-function toSvg(source) {
-	const node = doc.convert(source, { display: true, em: 16, ex: 8, containerWidth: 100000 });
-	const html = adaptor.innerHTML(node);
-	const m = html.match(/<svg[^>]*>([\s\S]*)<\/svg>/);
-	if (!m) throw new Error("mathjax produced no svg: " + source);
-	const open = m[0].slice(0, m[0].indexOf(">") + 1);
-	const attr = (name) => {
-		const a = open.match(new RegExp(`\\b${name}="([^"]+)"`));
-		return a ? a[1] : "";
-	};
-	// width/height come out in ex; 1ex = 5px here (i.e. a 10px em), so the
-	// caller picks a scale factor s to get the font size it wants (s = px/10).
-	const w = parseFloat(attr("width").replace("ex", "")) * 5;
-	const h = parseFloat(attr("height").replace("ex", "")) * 5;
-	let inner = m[1].replace(/\s(?:class|data-[a-z0-9-]+)="[^"]*"/g, "");
-	return { w: Math.round(w * 100) / 100, h: Math.round(h * 100) / 100, vb: attr("viewBox"), inner };
-}
-
-const formulas = TEX.map((t) => ({ tex: t, ...toSvg(t) }));
-console.log("formulas:", formulas.length);
+import { math, mathSvg } from "./hwmath.mjs";
 
 const INK = "#0b0d11";
 const BLUE = "#2433f0";
 
 /* ------------------------------------------------------------------ */
-/* 2. Deterministic scatter over the whole 1200x630 card               */
+/* 1. Hand-written formulas, the kind that pile up on a working board  */
+/* ------------------------------------------------------------------ */
+
+const FORMULAS = [
+	// calculus
+	"sin x = \\frac{sin 0}{1} cos x",
+	"\\lim_{x \\to 0} \\frac{1 - cos x}{x}",
+	"\\lim_{x \\to 1} \\frac{1 - x^{3}}{x^{2} - 1}",
+	"\\lim_{x \\to \\infty} \\sqrt{n}(\\sqrt{n + 2} - \\sqrt{n})",
+	"(ln x)' = \\frac{1}{x}",
+	"(\\sqrt{x})' = \\frac{1}{2\\sqrt{x}}",
+	"\\int x^{n} dx = \\frac{x^{n+1}}{n+1} + C",
+	"\\int e^{t} dt = e^{t} + C",
+	"\\int \\frac{dt}{cos^{2} t} = tan t + C",
+	"\\int \\frac{ln x}{x} dx = \\frac{1}{2} ln^{2} x + C",
+	"\\frac{d}{dt} e^{-t^{2}} = -2t e^{-t^{2}}",
+	"\\int_{0}^{\\infty} e^{-x^{2}} dx = \\frac{\\sqrt{\\pi}}{2}",
+	"\\sum_{k=1}^{\\infty} \\frac{1}{k^{2}} = \\frac{\\pi^{2}}{6}",
+	"e^{i\\pi} + 1 = 0",
+	"\\frac{\\partial^{2} u}{\\partial t^{2}} = c^{2} \\nabla^{2} u",
+	"\\frac{d}{dx} \\frac{1 - x^{3}}{x^{2} - 1} = \\frac{-3x^{2}}{2x}",
+	"\\frac{x^{2} - 5x + 6}{x^{2}} = 1 - \\frac{5}{x} + \\frac{6}{x^{2}}",
+	"\\frac{4x + 10}{x^{2} + 1}",
+	"\\frac{\\sqrt{1 - t^{2}}}{x^{2}}",
+	"dt = \\frac{dx}{x} ;  t = ln x",
+	"\\int \\frac{dt}{2\\sqrt{t}} = \\sqrt{t} + C",
+	"f(x) = \\sum_{n=0}^{\\infty} a_{n}(x - x_{0})^{n}",
+	"\\frac{1}{2} t^{2} + C",
+	"\\frac{a · c}{c} = a",
+	"\\int \\frac{dx}{\\sqrt{1 - t^{2}}}",
+	"\\frac{d}{dx} sin x = cos x",
+	"\\int tan x dx = - ln |cos x| + C",
+	"sin^{2} x + cos^{2} x = 1",
+	"\\frac{1}{x} dx = d(ln x)",
+	"\\int \\int f(x, y) dA",
+	// inference and systems
+	"softmax(QK^{T}/\\sqrt{d_{k}}) V",
+	"\\frac{QK^{T}}{\\sqrt{d_{k}}}",
+	"KV = 2 · L · H · d · T · b",
+	"2 · 32 · 8 · 128 · 4096 · 2 B",
+	"H(X) = - \\sum p(x) log_{2} p(x)",
+	"KL(p, q) = \\sum p log \\frac{p}{q}",
+	"P(A|B) = \\frac{P(B|A) P(A)}{P(B)}",
+	"S(z) = \\frac{1}{1 + e^{-z}}",
+	"\\frac{dL}{dw} = \\frac{dL}{dy} · \\frac{dy}{dw}",
+	"w = w - lr \\nabla L",
+	"|x|_{2} = \\sqrt{\\sum x_{i}^{2}}",
+	"cos t = \\frac{u · v}{|u| |v|}",
+	"det(A - xI) = 0",
+	"tr(AB) = tr(BA)",
+	"rank(AB) ≤ min(rank A, rank B)",
+	"Var(X) = E[X^{2}] - E[X]^{2}",
+	"p = \\frac{e^{z}}{\\sum e^{z}}",
+	"PPL = e^{-\\frac{1}{N} \\sum log p}",
+	"T = 4096 , d = 128",
+	// algebra odds and ends
+	"a^{2} + b^{2} = c^{2}",
+	"n! = n · (n - 1)!",
+	"2^{n} ≥ n^{2}",
+	"z = x^{2} + y^{2}",
+	"x - y - 1 = 0",
+	"log(ab) = log a + log b",
+	"\\frac{1}{x}",
+	"\\frac{1}{\\sqrt{x}}",
+	"\\frac{x^{n}}{n!}",
+	"\\frac{1 - cos x}{x}",
+	"\\frac{a}{b} + \\frac{c}{d}",
+	"\\sqrt{a^{2} + b^{2}}",
+	"(x + y)^{2} = x^{2} + 2xy + y^{2}",
+	"\\sqrt{1 - t^{2}}",
+	"\\frac{x^{2}}{2}",
+	"\\frac{d}{dx} \\sqrt{x}",
+];
+
+/* ------------------------------------------------------------------ */
+/* 2. Loud accents, built first so the scatter can keep clear of them  */
+/* ------------------------------------------------------------------ */
+
+const softmax = mathSvg("softmax(QK^{T}/\\sqrt{d_{k}}) V", { size: 25, color: INK, pad: 2 });
+const kv = mathSvg("KV = 2·L·H·d·T·b", { size: 22, color: BLUE, pad: 2 });
+
+const SOFTMAX_ACCENT = { w: softmax.w, h: softmax.h, svg: softmax.svg, rotate: -3 };
+const KV_ACCENT = { w: kv.w, h: kv.h, svg: kv.svg, rotate: -2 };
+
+// Where the HTML overlays sit on the card (must match src/og/render.ts).
+const PILL = { left: 838, top: 134, padX: 18, padY: 11 };
+const RING = { left: 744, top: 514, padX: 16, padY: 9 };
+const keepoutRects = [
+	[PILL.left - 12, PILL.top - 12, SOFTMAX_ACCENT.w + PILL.padX * 2 + 24, SOFTMAX_ACCENT.h + PILL.padY * 2 + 24],
+	[RING.left - 12, RING.top - 12, KV_ACCENT.w + RING.padX * 2 + 24, KV_ACCENT.h + RING.padY * 2 + 24],
+];
+
+/* ------------------------------------------------------------------ */
+/* 3. Deterministic scatter across the whole 1200x630 card             */
 /* ------------------------------------------------------------------ */
 
 function mulberry32(seed) {
@@ -125,11 +119,11 @@ function mulberry32(seed) {
 	};
 }
 
-const rand = mulberry32(0x5a4207);
+const rand = mulberry32(0x5a4311);
 const W = 1200;
 const H = 630;
 
-const pool = [...formulas];
+const pool = [...FORMULAS];
 function shufflePool() {
 	for (let i = pool.length - 1; i > 0; i--) {
 		const j = Math.floor(rand() * (i + 1));
@@ -147,57 +141,72 @@ const nextFormula = () => {
 };
 
 const cols = 11;
-const rows = 7;
+const rows = 8;
 const cellW = W / cols;
 const cellH = H / rows;
-const scales = [0.8, 0.95, 1.1, 1.25, 1.45, 1.65, 1.9];
+const sizes = [13, 14, 16, 18, 20, 22, 25, 28];
 const parts = [];
+
+function inSphere(cx, cy) {
+	return ((cx - 756) / 156) ** 2 + ((cy - 136) / 122) ** 2 < 1;
+}
+function blocked(x, y, w, h) {
+	const cx = x + w / 2;
+	const cy = y + h / 2;
+	if (inSphere(cx, cy)) return true;
+	for (const [rx, ry, rw, rh] of keepoutRects) {
+		if (x < rx + rw && x + w > rx && y < ry + rh && y + h > ry) return true;
+	}
+	return false;
+}
 
 for (let r = 0; r < rows; r++) {
 	for (let c = 0; c < cols; c++) {
-		const count = rand() > 0.5 ? 2 : 1;
+		const count = rand() > 0.52 ? 2 : 1;
 		for (let k = 0; k < count; k++) {
-			const f = nextFormula();
-			const s = scales[Math.floor(rand() * scales.length)] * (rand() > 0.88 ? 1.2 : 1);
-			const isBlue = rand() > 0.7;
+			const expr = nextFormula();
+			let size = sizes[Math.floor(rand() * sizes.length)];
+			const isBlue = rand() > 0.68;
 			const color = isBlue ? BLUE : INK;
-			const alpha = isBlue ? 0.15 + rand() * 0.12 : 0.14 + rand() * 0.14;
+			const alpha = 0.16 + rand() * 0.12;
 			const rotate = Math.round((rand() * 12 - 6) * 10) / 10;
-			const fw = f.w * s;
-			const fh = f.h * s;
-			// Keep the big sketches and the loud accents readable: nudge scribbles
-			// out of their way, retrying a few spots in the cell before giving up.
-			const blocked = (x, y) => {
-				const cx = x + fw / 2;
-				const cy = y + fh / 2;
-				const inSphere = ((cx - 752) / 152) ** 2 + ((cy - 138) / 120) ** 2 < 1;
-				const hitsRect = (rx, ry, rw, rh) => x < rx + rw && x + fw > rx && y < ry + rh && y + fh > ry;
-				return inSphere || hitsRect(826, 122, 200, 84) || hitsRect(732, 504, 384, 68);
-			};
+			let box = math(expr, { size, color });
+			// keep any single scribble from sprawling across the whole board
+			if (box.w > 250) {
+				size = (size * 250) / box.w;
+				box = math(expr, { size, color });
+			}
+			if (box.asc + box.desc > 92) {
+				size = (size * 92) / (box.asc + box.desc);
+				box = math(expr, { size, color });
+			}
+			const bw = box.w;
+			const bh = box.asc + box.desc;
 			let x = 0;
 			let y = 0;
 			let ok = false;
-			for (let attempt = 0; attempt < 5; attempt++) {
-				x = c * cellW + rand() * cellW * 0.5 - 12;
-				y = r * cellH + rand() * cellH * 0.5 - 8 + k * 22;
-				if (!blocked(x, y)) {
+			for (let attempt = 0; attempt < 6; attempt++) {
+				x = c * cellW + rand() * cellW * 0.5 - 14;
+				y = r * cellH + rand() * cellH * 0.5 - 10 + k * 22;
+				if (!blocked(x, y, bw, bh)) {
 					ok = true;
 					break;
 				}
 			}
 			if (!ok) continue;
+			const rcx = (bw / 2).toFixed(1);
+			const rcy = (bh / 2).toFixed(1);
 			parts.push(
-				`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rotate} ${(fw / 2).toFixed(1)} ${(fh / 2).toFixed(1)})">` +
-					`<svg x="0" y="0" width="${fw.toFixed(2)}" height="${fh.toFixed(2)}" viewBox="${f.vb}" overflow="visible">` +
-					`<g fill-opacity="${alpha.toFixed(2)}">${f.inner.replace(/currentColor/g, color)}</g>` +
-					`</svg></g>`,
+				`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rotate} ${rcx} ${rcy})" opacity="${alpha.toFixed(2)}">` +
+					`<g transform="translate(0 ${box.asc.toFixed(1)})" fill="${color}" stroke="${color}">${box.emit()}</g>` +
+					`</g>`,
 			);
 		}
 	}
 }
 
 /* ------------------------------------------------------------------ */
-/* 3. Chalk sketches, hand-wobbled                                     */
+/* 4. Chalk sketches, hand-wobbled, spread over the whole board        */
 /* ------------------------------------------------------------------ */
 
 function noise(i) {
@@ -212,23 +221,15 @@ function wl(x1, y1, x2, y2) {
 	const len = Math.hypot(dx, dy) || 1;
 	const nx = -dy / len;
 	const ny = dx / len;
-	const bow = (noise(i) - 0.5) * len * 0.045;
+	const bow = (noise(i) - 0.5) * len * 0.06;
 	const mx = (x1 + x2) / 2 + nx * bow;
 	const my = (y1 + y2) / 2 + ny * bow;
 	return `<path d="M${x1} ${y1} Q${mx.toFixed(1)} ${my.toFixed(1)} ${x2} ${y2}"/>`;
 }
-function wpoly(pts, close = false) {
+function wpoly(pts) {
 	let out = "";
-	const n = close ? pts.length : pts.length - 1;
-	for (let i = 0; i < n; i++) {
-		const a = pts[i];
-		const b = pts[(i + 1) % pts.length];
-		out += wl(a[0], a[1], b[0], b[1]);
-	}
+	for (let i = 0; i < pts.length - 1; i++) out += wl(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
 	return out;
-}
-function wellipse(cx, cy, rx, ry, dash = false) {
-	return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"${dash ? ' stroke-dasharray="5 6"' : ""}/>`;
 }
 
 function sketch(kind) {
@@ -253,12 +254,22 @@ function sketch(kind) {
 			s += `<path d="M110 52 Q144 84 144 126" stroke-dasharray="5 6"/>`;
 			return s;
 		}
+		case "cone": {
+			let s = `<ellipse cx="110" cy="46" rx="80" ry="20"/>`;
+			s += wl(30, 46, 110, 164);
+			s += wl(190, 46, 110, 164);
+			s += `<path d="M30 46 A80 20 0 0 0 190 46" stroke-dasharray="5 6"/>`;
+			s += wl(110, 26, 110, 164);
+			return s;
+		}
 		case "tetra": {
 			const A = [110, 14];
 			const B = [26, 122];
 			const C = [186, 102];
 			const D = [104, 156];
-			let s = wpoly([A, B, C]) + wpoly([A, D]) + wl(C[0], C[1], D[0], D[1]);
+			let s = wpoly([A, B, C, A]);
+			s += wl(A[0], A[1], D[0], D[1]);
+			s += wl(C[0], C[1], D[0], D[1]);
 			s += `<g stroke-dasharray="5 6">${wl(B[0], B[1], D[0], D[1])}${wl(A[0], A[1], 106, 126)}</g>`;
 			return s;
 		}
@@ -273,7 +284,6 @@ function sketch(kind) {
 			let s = `<circle cx="110" cy="92" r="62"/>`;
 			s += wl(8, 92, 212, 92);
 			s += wl(110, 8, 110, 176);
-			// point at -52 degrees
 			s += wl(110, 92, 148, 43);
 			s += wl(118, 20, 178, 67);
 			s += `<path d="M132 92 A22 22 0 0 0 123.5 74.7"/>`;
@@ -303,18 +313,18 @@ function sketch(kind) {
 
 // [kind, x, y, scale, rotate, color, alpha]
 const SKETCHES = [
-	["sphere", 598, 8, 1.4, -4, INK, 0.36],
-	["vectors", 236, 8, 0.95, 2, INK, 0.3],
-	["wave", 1012, 2, 0.82, 2, BLUE, 0.32],
-	["bowl", 44, 350, 1.34, 2, INK, 0.32],
-	["axes", 366, 412, 0.98, -2, BLUE, 0.34],
-	["circletan", 474, 148, 0.8, 3, BLUE, 0.22],
-	["tetra", 948, 292, 1.02, -3, INK, 0.36],
+	["sphere", 600, 6, 1.42, -4, INK, 0.4],
+	["vectors", 222, 4, 0.98, 2, INK, 0.32],
+	["wave", 1010, 0, 0.85, 2, BLUE, 0.34],
+	["bowl", 30, 344, 1.36, 2, INK, 0.36],
+	["axes", 356, 410, 1.0, -2, BLUE, 0.36],
+	["circletan", 468, 146, 0.82, 3, BLUE, 0.26],
+	["tetra", 946, 290, 1.02, -3, INK, 0.4],
+	["cone", 556, 470, 0.86, 2, INK, 0.34],
 ];
 
 const sketchParts = SKETCHES.map(([kind, x, y, k, rot, color, alpha]) => {
-	// stroke-width compensates for scale so lines land around 1.9px on the card
-	const sw = (1.9 / k).toFixed(2);
+	const sw = (2.0 / k).toFixed(2);
 	return (
 		`<g transform="translate(${x} ${y}) rotate(${rot} 110 88) scale(${k})" fill="none" stroke="${color}" stroke-opacity="${alpha}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">` +
 		sketch(kind) +
@@ -330,38 +340,18 @@ const wallSvg =
 
 const wallGz = gzipSync(Buffer.from(wallSvg, "utf8"));
 console.log("wall svg bytes:", wallSvg.length, "gzip base64:", Math.ceil(wallGz.length / 3) * 4);
+console.log("formula items:", parts.length);
 
-/* ------------------------------------------------------------------ */
-/* 4. Loud accents (HTML overlays, exported as standalone SVGs)        */
-/* ------------------------------------------------------------------ */
-
-function standalone(texSource, color, scale, rotate) {
-	const f = toSvg(texSource);
-	const w = Math.round(f.w * scale * 100) / 100;
-	const h = Math.round(f.h * scale * 100) / 100;
-	const svg =
-		`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${f.vb}">` +
-		f.inner.replace(/currentColor/g, color) +
-		`</svg>`;
-	return { w, h, svg, rotate };
-}
-
-const softmax = standalone(String.raw`\operatorname{softmax}\!\left(\frac{QK^T}{\sqrt{d_k}}\right)\!V`, INK, 1.72, -3);
-const kv = standalone(String.raw`KV = 2 \cdot L \cdot H_{kv} \cdot d_{head} \cdot T \cdot b`, BLUE, 1.42, -2);
-
-/* ------------------------------------------------------------------ */
-/* 5. Emit src/og/blackboard.ts                                        */
-/* ------------------------------------------------------------------ */
-
-const ts = `// Generated by scripts/og-blackboard/build.mjs (MathJax tex-svg). Do not edit by hand.
-// The blackboard backdrop for OG cards: one 1200x630 SVG of scattered TeX
+const ts = `// Generated by scripts/og-blackboard/build.mjs (hand-written math via Kalam
+// glyph outlines). Do not edit by hand.
+// The blackboard backdrop for OG cards: one 1200x630 SVG of hand-written
 // formulas and chalk sketches, gzipped and base64'd to keep the worker lean.
 
 export const WALL_SVG_GZ_B64 = ${JSON.stringify(wallGz.toString("base64"))};
 
-export const SOFTMAX_ACCENT = ${JSON.stringify(softmax)};
+export const SOFTMAX_ACCENT = ${JSON.stringify(SOFTMAX_ACCENT)};
 
-export const KV_ACCENT = ${JSON.stringify(kv)};
+export const KV_ACCENT = ${JSON.stringify(KV_ACCENT)};
 `;
 writeFileSync(new URL("../../src/og/blackboard.ts", import.meta.url), ts);
 console.log("blackboard.ts bytes:", ts.length);
